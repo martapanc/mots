@@ -27,9 +27,12 @@ public final class MotsDictionary: @unchecked Sendable {
 
     // MARK: Search
 
-    /// Words starting with `query` (accents, case and the middle dot ignored), best first: exact matches,
-    /// then headwords before inflected forms, then the words the dictionary knows most about.
-    public func search(_ query: String, in language: Language? = nil, limit: Int = 40) throws -> [SearchHit] {
+    /// Words starting with `query` (accents, case and the middle dot ignored), best first: exact matches, the
+    /// word as typed before its variants (casa before Casà), headwords before inflected forms, exact matches in
+    /// the order of `preferred` languages; then the words the dictionary knows most about.
+    public func search(
+        _ query: String, in language: Language? = nil, preferred: [Language] = Language.allCases, limit: Int = 40
+    ) throws -> [SearchHit] {
         let key = fold(query)
         guard !key.isEmpty else { return [] }
         // Everything starting with `key` sorts between `key` and `key` + the highest code point.
@@ -37,16 +40,16 @@ public final class MotsDictionary: @unchecked Sendable {
             SELECT lang, word, lemma, note FROM headword
             WHERE fold >= ?1 AND fold < ?1 || char(1114111)
             """
-        var parameters: [any SQLiteValue] = [key]
-        if let language {
-            sql += " AND lang = ?3"
-            parameters += [limit, language.code]
-        } else {
-            parameters += [limit]
-        }
+        let typed = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        let parameters: [any SQLiteValue] = [key, limit, language?.code ?? "", typed]
+        if language != nil { sql += " AND lang = ?3" }
         // Short prefixes match a large share of the dictionary: skip forms there, they're found once typed out.
         if key.count < 3 { sql += " AND (lemma = '' OR fold = ?1)" }
-        sql += " ORDER BY fold = ?1 DESC, lemma = '' DESC, rank DESC, length(fold) LIMIT ?2"
+        let order = preferred.enumerated().map { "WHEN '\($0.element.code)' THEN \($0.offset)" }.joined(separator: " ")
+        sql += """
+             ORDER BY fold = ?1 DESC, word = ?4 DESC, lemma = '' DESC,
+            CASE WHEN fold = ?1 THEN CASE lang \(order) ELSE 9 END END, rank DESC, length(fold) LIMIT ?2
+            """
         return try locked {
             try db.query(sql, parameters) { row in
                 let lemma = row.string(2) ?? ""
@@ -94,7 +97,7 @@ public final class MotsDictionary: @unchecked Sendable {
                     senses: (try? JSONDecoder().decode([Sense].self, from: Data(row.string(5)!.utf8))) ?? []
                 )
             }
-            let meanings = try self.meanings(for: word, in: language)
+            let meanings = try self.meanings(for: word, in: language, glosses: entries.flatMap { $0.senses.prefix(2).map(\.gloss) })
             let shown = Dictionary(grouping: meanings.flatMap { m in m.words.flatMap { lang, terms in terms.map { (lang, $0.word) } } }) { $0.0 }
                 .mapValues { Set($0.map(\.1)) }
             var other: [Language: [OtherTranslation]] = [:]
@@ -120,9 +123,11 @@ public final class MotsDictionary: @unchecked Sendable {
         }
     }
 
-    /// The meanings a word belongs to, best first: meanings with words in more languages, then in
-    /// Wiktionary's own order. Within a language, plain words come before ones with usage labels.
-    private func meanings(for word: String, in language: Language) throws -> [Meaning] {
+    /// The meanings a word belongs to, best first: meanings with words in more languages, then those named
+    /// in the first definitions of the word's entries (anar is "to go": "go" before "head"), then
+    /// Wiktionary's order.
+    /// Within a language, plain words come before ones with usage labels.
+    private func meanings(for word: String, in language: Language, glosses: [String]) throws -> [Meaning] {
         var byID: [Int64: Meaning] = [:]
         var order: [Int64] = []
         _ = try db.query(
@@ -144,6 +149,8 @@ public final class MotsDictionary: @unchecked Sendable {
             }
         }
         let others = Language.allCases.filter { $0 != language }
+        // Definitions of English words are written in English too, but naming themselves means nothing there.
+        let glossWords = language == .english ? [] : glosses.map { Self.words(in: $0) }
         return order.enumerated().map { index, id in
             var meaning = byID[id]!
             meaning.words = meaning.words.mapValues { terms in
@@ -155,9 +162,24 @@ public final class MotsDictionary: @unchecked Sendable {
         }
         .sorted { a, b in
             let la = others.filter { a.0.words[$0] != nil }.count, lb = others.filter { b.0.words[$0] != nil }.count
-            return la != lb ? la > lb : a.1 < b.1
+            if la != lb { return la > lb }
+            // The earlier the definition that names it, the better.
+            let ga = glossWords.firstIndex { Self.named(a.0.english, in: $0) } ?? 9
+            let gb = glossWords.firstIndex { Self.named(b.0.english, in: $0) } ?? 9
+            return ga != gb ? ga < gb : a.1 < b.1
         }
         .map(\.0)
+    }
+
+    private static func words(in text: String) -> [String] {
+        text.lowercased().split(whereSeparator: { !$0.isLetter && $0 != "'" && $0 != "-" }).map(String.init)
+    }
+
+    /// Whether an English headword ("go", "be bored") appears as whole words in a definition.
+    private static func named(_ english: String, in glossWords: [String]) -> Bool {
+        let target = words(in: english)
+        guard !target.isEmpty, glossWords.count >= target.count else { return false }
+        return (0...(glossWords.count - target.count)).contains { Array(glossWords[$0..<$0 + target.count]) == target }
     }
 
     /// Words with a usage label (colloquial, a region) sort after plain ones. Gender alone doesn't count.

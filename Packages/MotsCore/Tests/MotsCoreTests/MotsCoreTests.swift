@@ -15,12 +15,13 @@ private func fixture() throws -> MotsDictionary {
           (4, 'ca', 'col·legi', 'noun', 'col·legi m', NULL, '[{"g":"school","t":["colloquial"]}]'),
           (5, 'ca', 'fet', 'noun', 'fet m', NULL, '[{"g":"fact"}]'), (6, 'ca', 'casa', 'noun', NULL, NULL, '[{"g":"house"}]');
         INSERT INTO meaning VALUES (10, 'miss', 'verb', 'to feel the absence of'), (11, 'long', 'verb', 'to wait, to aspire'),
-          (12, 'go', 'verb', 'to move');
+          (12, 'go', 'verb', 'to move'), (13, 'head', 'verb', 'to move in a specified direction');
         INSERT INTO meaning_word VALUES
           (11, 'en', 'long', NULL), (11, 'ca', 'enyorar', NULL), (11, 'it', 'bramare', NULL),
           (10, 'en', 'miss', NULL), (10, 'ca', 'enyorar', NULL), (10, 'ca', 'trobar a faltar', NULL),
           (10, 'it', 'mancare', NULL), (10, 'es', 'extrañar', 'Latin-America'), (10, 'es', 'echar de menos', NULL),
-          (12, 'en', 'go', NULL), (12, 'ca', 'anar', NULL), (12, 'it', 'andare', NULL);
+          (13, 'en', 'head', NULL), (13, 'ca', 'anar', NULL), (13, 'it', 'andare', NULL), (13, 'es', 'dirigirse', NULL),
+          (12, 'en', 'go', NULL), (12, 'ca', 'anar', NULL), (12, 'it', 'andare', NULL), (12, 'es', 'ir', NULL);
         INSERT INTO pair VALUES ('ca', 'enyorar', 'it', 'rammaricare', 'apertium'),
           ('ca', 'enyorar', 'it', 'mancare', 'apertium'), ('ca', 'enyorar', 'it', 'nostalgia', 'apertium'),
           ('ca', 'enyorar', 'it', 'nostalgia', 'itwikt'), ('ca', 'cases', 'it', 'cases', 'apertium');
@@ -30,7 +31,7 @@ private func fixture() throws -> MotsDictionary {
           ('vaig', 'ca', 'vaig', 'anar', '1sg pres ind', 0), ('enyoro', 'ca', 'enyoro', 'enyorar', '1sg pres ind', 0),
           ('mancare', 'it', 'mancare', '', 'to miss', 30), ('enyor', 'ca', 'enyor', '', NULL, 1),
           ('fet', 'ca', 'fet', '', 'fact', 10), ('fet', 'ca', 'fet', 'fer', 'pp', 0),
-          ('cases', 'ca', 'cases', '', NULL, 1), ('cases', 'ca', 'cases', 'casa', 'pl', 0), ('casa', 'ca', 'casa', '', 'house', 40);
+          ('cases', 'ca', 'cases', '', NULL, 1), ('casa', 'it', 'casa', '', 'house', 90), ('casa', 'ca', 'Casà', '', NULL, 1), ('cases', 'ca', 'cases', 'casa', 'pl', 0), ('casa', 'ca', 'casa', '', 'house', 40);
         INSERT INTO meta VALUES ('built', '2026-12-17');
         """#)
     return try MotsDictionary(path: path)
@@ -51,6 +52,13 @@ private func fixture() throws -> MotsDictionary {
     #expect(try dictionary.search("enyor").map(\.word) == ["enyor", "enyorar", "enyoro"])
     #expect(try dictionary.search("enyor", in: .italian).isEmpty)
     #expect(try dictionary.search("  ").isEmpty)
+}
+
+@Test func exactMatchesFollowThePreferredLanguages() throws {
+    let dictionary = try fixture()
+    #expect(try dictionary.search("casa").map(\.word) == ["casa", "casa", "Casà"])
+    #expect(try dictionary.search("casa").map(\.language) == [.catalan, .italian, .catalan])
+    #expect(try dictionary.search("casa", preferred: [.italian, .catalan]).map(\.language) == [.italian, .catalan, .catalan])
 }
 
 @Test func shortPrefixesLeaveOutForms() throws {
@@ -76,6 +84,11 @@ private func fixture() throws -> MotsDictionary {
     // Plain words before labelled ones.
     #expect(miss.words[.spanish]?.map(\.word) == ["echar de menos", "extrañar"])
     #expect(miss.translations(from: .catalan).map(\.0) == [.italian, .spanish, .english])
+}
+
+@Test func meaningsNamedInTheDefinitionComeFirst() throws {
+    // Both have words in three languages; anar is defined as "to go".
+    #expect(try fixture().article(for: "anar", in: .catalan).meanings.map(\.english) == ["go", "head"])
 }
 
 @Test func otherTranslationsSkipWordsAlreadyShownAndRankAgreement() throws {

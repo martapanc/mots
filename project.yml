@@ -1,0 +1,46 @@
+# XcodeGen spec: `xcodegen` generates Mots.xcodeproj (not committed).
+# The app bundles data/mots.sqlite: build it first with `python3 -I tools/build_db.py data/raw data/mots.sqlite`.
+name: Mots
+options:
+  bundleIdPrefix: com.martacodes
+  deploymentTarget:
+    iOS: "26.0"
+  createIntermediateGroups: true
+  developmentLanguage: en
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    # Apple team (Marta Pancaldi).
+    DEVELOPMENT_TEAM: G9DJP54S7F
+packages:
+  MotsCore:
+    path: Packages/MotsCore
+targets:
+  Mots:
+    type: application
+    platform: iOS
+    sources:
+      - path: App
+      - path: data/mots.sqlite
+        buildPhase: resources
+    dependencies:
+      - package: MotsCore
+    info:
+      path: App/Info.plist
+      properties:
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.martacodes.mots
+        PRODUCT_NAME: Mots
+        MARKETING_VERSION: "0.1.0"
+        CURRENT_PROJECT_VERSION: "1"
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_CFBundleDisplayName: Mots
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents: YES
+        INFOPLIST_KEY_UISupportedInterfaceOrientations: UIInterfaceOrientationPortrait
+        INFOPLIST_KEY_ITSAppUsesNonExemptEncryption: NO
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor

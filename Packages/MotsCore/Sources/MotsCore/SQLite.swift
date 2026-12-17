@@ -11,7 +11,10 @@ final class SQLiteConnection {
 
     init(path: String, readOnly: Bool = true) throws {
         let flags = readOnly ? SQLITE_OPEN_READONLY : (SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE)
-        guard sqlite3_open_v2(path, &handle, flags | SQLITE_OPEN_NOMUTEX, nil) == SQLITE_OK else {
+        // Read-only files (the copy inside the app bundle) open as immutable: SQLite then never tries to
+        // create a journal or lock file next to them, which the bundle wouldn't allow.
+        let name = readOnly ? URL(filePath: path).absoluteString + "?immutable=1" : path
+        guard sqlite3_open_v2(name, &handle, flags | SQLITE_OPEN_NOMUTEX | SQLITE_OPEN_URI, nil) == SQLITE_OK else {
             let message = handle.map { String(cString: sqlite3_errmsg($0)) } ?? "cannot open"
             sqlite3_close(handle)
             throw Failure(description: "\(path): \(message)")

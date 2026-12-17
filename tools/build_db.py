@@ -74,11 +74,23 @@ ABBREV = [
 ]
 
 
-def form_note(gloss):
+TAG_ORDER = [
+    "first-person", "second-person", "third-person", "masculine", "feminine", "singular", "plural", "present",
+    "imperfect", "preterite", "future", "conditional", "indicative", "subjunctive", "imperative", "participle",
+    "gerund", "infinitive",
+]
+
+
+def form_note(gloss, tags=()):
     """'first-person singular present indicative of soterrar' -> '1sg pres ind'; None to skip the form."""
     if "combined with" in gloss:  # Spanish clitic forms (dámelo): millions of rows, little use.
         return None
     note = re.sub(r"\s+of\s+.*$", "", gloss).strip()
+    if note.startswith("inflection"):  # "inflection of enyorar:": the grammar is in the tags
+        tags = set(tags)
+        if {"first-person", "third-person"} <= tags:
+            tags = (tags - {"first-person", "third-person"}) | {"first/third-person"}
+        note = " ".join(t for t in ["first/third-person"] + TAG_ORDER if t in tags) or note
     for long, abbr in ABBREV:
         note = note.replace(long, abbr)
     return short(note, 40)
@@ -90,7 +102,7 @@ def add_entry(lang, d, keep_entry=True):
     senses = []
     for s in d.get("senses", []):
         if s.get("form_of"):
-            note = form_note(clean((s.get("glosses") or [""])[0]))
+            note = form_note(clean((s.get("glosses") or [""])[0]), s.get("tags", []))
             for fo in s["form_of"]:
                 if fo.get("word") and note is not None:
                     forms.append((lang, word, clean(fo["word"]), note))

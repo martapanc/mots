@@ -132,3 +132,28 @@ Decisions for Phase 1:
 - **Checks:** 14 Swift Testing tests on a fixture dictionary (`swift test`). The Swift and Python search keys
   agree on 100,000 random real words. The Mac command-line tool `mots` (`swift run mots ../../data/mots.sqlite
   show ca enyorar`) shows the whole article.
+
+## Phase 2 results (17 Dec 2026): built and checked on the simulator
+
+- **App** (`App/`, XcodeGen `project.yml`, bundle id `com.martacodes.mots`, iOS 26): bundles `data/mots.sqlite`
+  (app size about 235 MB), opened read-only from the bundle.
+  - **Search screen:** a search field (autocapitalisation off) with results as you type, and an All / CA / IT /
+    ES / EN filter. Each result shows a language badge with a short gloss or a form's grammar ("enyori →
+    enyorar, 1st/3rd person singular present subjunctive"). With the field empty it shows favourites and recent
+    words, which you can swipe to delete or clear. No results offers Glosbe.
+  - **Word page:** headword, Wiktionary head line, IPA, "vaig: 1st person singular present indicative of anar",
+    and "Also past participle of fare". Then translations by meaning, the first 6 with "Show all", where each
+    word is a chip that opens its own page. Then other translations (Apertium / Italian Wiktionary, faded unless
+    two sources agree), then definitions with examples. The toolbar has a favourite star and a Glosbe menu
+    (to each other language, in an in-app Safari sheet).
+  - **About:** sources and licences, and the date the dictionary was built.
+- **Meaning order** (in MotsCore): more languages first, then meanings named in the first definitions of the
+  word's entries (*anar* "to go" puts "go" before "head"; *fatto* puts "fact" before "high"). Exact search
+  matches: the word as typed, then headwords before forms, then CA, IT, ES, EN.
+- **Icon:** `tools/make-icon.swift`, a white card with a wine-red "M" and four dots in the language colours, on a
+  red-to-orange gradient.
+- **Checked on the simulator (iPhone 17)** with `-open ca:enyorar`, `-query enyor` launch arguments and
+  screenshots: search, word pages (*enyorar*, *vaig* → *anar*, *fatto*), favourites and history, the
+  not-found page. 16 MotsCore tests pass.
+- **Not checked:** tapping (chips, Glosbe sheet, swipe to delete) wasn't driven on the simulator, and the app hasn't
+  run on a real device. The first device build has to be started from Xcode (new bundle id).
