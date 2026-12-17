@@ -3,7 +3,7 @@
 Run from the repo root:
     python3 -I tools/build_db.py data/raw data/mots.sqlite
 
-Inputs (see PLAN.md): data/raw/wikt/en-{catalan,italian,spanish,english}.jsonl.gz, itwikt.jsonl.gz,
+Inputs (see PLAN.md): data/raw/wikt/en-{catalan,italian,spanish,french,english}.jsonl.gz, itwikt.jsonl.gz,
 data/raw/apertium/*.dix. Takes a few minutes, mostly reading the English extract.
 """
 import collections
@@ -19,7 +19,8 @@ from pathlib import Path
 RAW = Path(sys.argv[1])
 OUT = Path(sys.argv[2])
 SCHEMA = Path(__file__).resolve().parent.parent / "Packages/MotsCore/Sources/MotsCore/Resources/schema.sql"
-LANGS = ("ca", "it", "es", "en")
+LANGS = ("ca", "it", "es", "fr", "en")
+FOREIGN = ("ca", "it", "es", "fr")  # languages whose words appear in English translation tables
 T0 = time.time()
 
 
@@ -48,7 +49,7 @@ SHOWN_TAGS = {
     "colloquial", "informal", "formal", "vulgar", "slang", "dated", "archaic", "rare", "literary",
     "figuratively", "regional", "Valencia", "Valencian", "Balearic", "Central", "North-Western",
     "Northern", "Spain", "Latin-America", "Mexico", "Argentina", "Rioplatense", "UK", "US", "Tuscany",
-    "Southern-Italy", "Northern-Italy", "Sicily",
+    "Southern-Italy", "Northern-Italy", "Sicily", "France", "Quebec", "Belgium", "Switzerland",
 }
 
 db_path = OUT.with_suffix(".tmp")
@@ -197,7 +198,7 @@ def add_entry(lang, d, keep_entry=True):
 
 
 # --- Catalan, Italian and Spanish entries -------------------------------------
-for lang, name in (("ca", "catalan"), ("it", "italian"), ("es", "spanish")):
+for lang, name in (("ca", "catalan"), ("it", "italian"), ("es", "spanish"), ("fr", "french")):
     with gzip.open(RAW / f"wikt/en-{name}.jsonl.gz", "rt", encoding="utf-8") as f:
         for line in f:
             add_entry(lang, json.loads(line))
@@ -222,7 +223,7 @@ def translation_word(t):
 
 
 meaning_id = 0
-WANTED = tuple(f'"lang_code": "{l}"' for l in ("ca", "it", "es"))
+WANTED = tuple(f'"lang_code": "{l}"' for l in FOREIGN)
 with gzip.open(RAW / "wikt/en-english.jsonl.gz", "rt", encoding="utf-8") as f:
     for line in f:
         has_tr = any(w in line for w in WANTED)
@@ -238,7 +239,7 @@ with gzip.open(RAW / "wikt/en-english.jsonl.gz", "rt", encoding="utf-8") as f:
                 trs += s.get("translations", [])
             groups = collections.defaultdict(lambda: collections.defaultdict(dict))
             for t in trs:
-                if t.get("lang_code") in ("ca", "it", "es"):
+                if t.get("lang_code") in FOREIGN:
                     w = translation_word(t)
                     if w:
                         groups[clean(t.get("sense") or "")][t["lang_code"]].setdefault(w[0], w[1])
@@ -277,6 +278,7 @@ def dix_lemma(xml):
 for name, left, right in (
     ("cat-ita.dix", "ca", "it"), ("spa-cat.metadix", "es", "ca"), ("eng-cat.dix", "en", "ca"),
     ("eng-ita.dix", "en", "it"), ("spa-ita.dix", "es", "it"), ("eng-spa.dix", "en", "es"),
+    ("fra-cat.dix", "fr", "ca"), ("fra-ita.dix", "fr", "it"), ("fra-eng.dix", "fr", "en"),
 ):
     text = re.sub(r"<!--.*?-->", "", (RAW / "apertium" / name).read_text(encoding="utf-8"), flags=re.S)
     for m in ENTRY.finditer(text):
@@ -289,13 +291,13 @@ log(f"apertium: {len(pairs):,} pairs")
 
 with gzip.open(RAW / "wikt/itwikt.jsonl.gz", "rt", encoding="utf-8") as f:
     for line in f:
-        if not any(w in line for w in ('"lang_code": "ca"', '"lang_code": "es"', '"lang_code": "en"')):
+        if not any(f'"lang_code": "{l}"' in line for l in ("ca", "es", "fr", "en")):
             continue
         d = json.loads(line)
         if d.get("lang_code") != "it":
             continue
         for t in d.get("translations", []):
-            if t.get("lang_code") in ("ca", "es", "en"):
+            if t.get("lang_code") in ("ca", "es", "fr", "en"):
                 w = translation_word(t)
                 if w:
                     add_pair("it", d["word"], t["lang_code"], w[0], "itwikt")

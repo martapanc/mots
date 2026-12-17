@@ -23,6 +23,7 @@ public struct Conjugation: Hashable, Sendable {
         case .catalan: ["jo", "tu", "ell, ella, vostè", "nosaltres", "vosaltres", "ells, elles, vostès"]
         case .italian: ["io", "tu", "lui, lei", "noi", "voi", "loro"]
         case .spanish: ["yo", "tú", "él, ella, usted", "nosotros", "vosotros", "ellos, ellas, ustedes"]
+        case .french: ["je", "tu", "il, elle, on", "nous", "vous", "ils, elles"]
         case .english: ["I", "you", "he, she", "we", "you", "they"]
         }
     }

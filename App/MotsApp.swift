@@ -1,3 +1,4 @@
+import AVFoundation
 import CoreSpotlight
 import MotsCore
 import SwiftUI
@@ -62,9 +63,15 @@ struct MotsApp: App {
 
     #if DEBUG
     /// For checking screens on the simulator without tapping: `-open ca:enyorar` (here), and `-query enyor`,
-    /// `-practica YES` (SearchView).
+    /// `-practica YES` (SearchView), `-conjugate YES` (ArticleView). `-voices YES` prints the speech voices.
     private func applyLaunchArguments() {
         let defaults = UserDefaults.standard
+        if defaults.bool(forKey: "voices") {
+            for language in Language.allCases {
+                let voices = AVSpeechSynthesisVoice.speechVoices().filter { $0.language.hasPrefix(language.code) }
+                print("VOICES \(language.code): default=\(AVSpeechSynthesisVoice(language: language.voice)?.name ?? "none") all=\(voices.map { "\($0.name) \($0.language)" })")
+            }
+        }
         if let open = defaults.string(forKey: "open"), let colon = open.firstIndex(of: ":"),
            let language = Language(rawValue: String(open[..<colon])) {
             model.open(WordRef(language: language, word: String(open[open.index(after: colon)...])))

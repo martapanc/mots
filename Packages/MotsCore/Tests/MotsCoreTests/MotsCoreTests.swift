@@ -85,6 +85,7 @@ private func fixture() throws -> MotsDictionary {
     // Plain words before labelled ones.
     #expect(miss.words[.spanish]?.map(\.word) == ["echar de menos", "extrañar"])
     #expect(miss.translations(from: .catalan).map(\.0) == [.italian, .spanish, .english])
+    #expect(Language.allCases.map(\.code) == ["ca", "it", "es", "fr", "en"])
 }
 
 @Test func meaningsNamedInTheDefinitionComeFirst() throws {
@@ -118,6 +119,8 @@ private func fixture() throws -> MotsDictionary {
     #expect(MotsDictionary.withoutPronoun("anar-se'n", in: .catalan) == "anar")
     #expect(MotsDictionary.withoutPronoun("alzarsi", in: .italian) == "alzare")
     #expect(MotsDictionary.withoutPronoun("irse", in: .spanish) == "ir")
+    #expect(MotsDictionary.withoutPronoun("se souvenir", in: .french) == "souvenir")
+    #expect(MotsDictionary.withoutPronoun("s'asseoir", in: .french) == "asseoir")
     #expect(MotsDictionary.withoutPronoun("casa", in: .catalan) == nil)
 }
 

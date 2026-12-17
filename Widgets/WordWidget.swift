@@ -88,6 +88,7 @@ extension Language {
         case .catalan: Color(red: 0.86, green: 0.55, blue: 0.0)
         case .italian: Color(red: 0.16, green: 0.58, blue: 0.33)
         case .spanish: Color(red: 0.80, green: 0.20, blue: 0.18)
+        case .french: Color(red: 0.42, green: 0.30, blue: 0.75)
         case .english: Color(red: 0.20, green: 0.42, blue: 0.80)
         }
     }

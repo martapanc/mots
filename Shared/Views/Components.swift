@@ -9,6 +9,7 @@ extension Language {
         case .catalan: Color(red: 0.86, green: 0.55, blue: 0.0)
         case .italian: Color(red: 0.16, green: 0.58, blue: 0.33)
         case .spanish: Color(red: 0.80, green: 0.20, blue: 0.18)
+        case .french: Color(red: 0.42, green: 0.30, blue: 0.75)
         case .english: Color(red: 0.20, green: 0.42, blue: 0.80)
         }
     }
@@ -119,9 +120,12 @@ enum Glosbe {
         return URL(string: "https://glosbe.com/\(from.code)/\(to.code)/\(path)")
     }
 
-    /// The language to look up in by default: Catalan ↔ Italian, and Catalan for the others.
+    /// The language to look up in by default: Catalan ↔ Italian, Italian for French, Catalan for the others.
     static func defaultTarget(for language: Language) -> Language {
-        language == .catalan ? .italian : .catalan
+        switch language {
+        case .catalan, .french: .italian
+        default: .catalan
+        }
     }
 }
 

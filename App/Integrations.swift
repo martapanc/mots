@@ -38,6 +38,7 @@ enum Integrations {
         case .catalan: [.italian, .spanish]
         case .italian: [.catalan, .spanish]
         case .spanish: [.catalan, .italian]
+        case .french: [.italian, .catalan]
         case .english: [.catalan, .italian]
         }
     }

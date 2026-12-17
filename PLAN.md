@@ -225,3 +225,22 @@ Decisions:
   taps or system UI). Nothing has run on a device yet. The next device build must be started from Xcode: it
   registers the App Group and the two new extension ids.
 - **Notes don't sync between devices** (local App Group). iCloud sync could come later, the Practica way.
+
+## Phase 4: pronunciation and French (17 Dec 2026)
+
+- **Pronunciation, the Practica way:** `Shared/Speech.swift` reads aloud with the system voice for each
+  language (`AVSpeechSynthesizer`, nothing stored). Voices: ca-ES, it-IT, es-ES, fr-FR, en-GB. The simulator
+  has all five (Catalan: Montse, Spanish: Mónica). Where: a speaker button by the headword, one per example
+  sentence, one per conjugation row, and "Listen" in each translation's touch-and-hold menu. Better voices:
+  Settings › Accessibility › Spoken Content › Voices on the phone.
+- **French, a fifth language:** English Wiktionary's French entries (59 MB compressed download), French in
+  the translation tables, and Apertium fra–cat, fra–ita and fra–eng. 98k French headwords; shared meanings
+  went from 110k to 133k. **The database grows from 245 to 312 MB.** French pronominal verbs (*se souvenir*,
+  *s'asseoir*) lead to the base verb. Colour: purple. Glosbe from French defaults to Italian. The widget and
+  Spotlight show French words with Italian and Catalan. Practica export: French can be the language you're
+  learning (meanings stay it/en/es, which is what Practica cards support).
+- **Not done:** French conjugation tables (only Catalan has them). The same builder code would add them for
+  about 5 MB.
+- **Checked on the simulator:** *manquer* (FR) and *petó* (CA) pages, the voices on the simulator, and that
+  *enyorar* now lists FR *languir, manquer, regretter*. 23 MotsCore tests pass. Not heard: the simulator
+  screenshots can't play sound, so hearing the voices is left to you on the phone.

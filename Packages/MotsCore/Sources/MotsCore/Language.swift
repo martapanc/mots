@@ -1,8 +1,9 @@
-/// The four languages of the dictionary, in the order the app shows them.
+/// The languages of the dictionary, in the order the app shows them.
 public enum Language: String, CaseIterable, Sendable, Codable, Identifiable, Comparable {
     case catalan = "ca"
     case italian = "it"
     case spanish = "es"
+    case french = "fr"
     case english = "en"
 
     public var id: String { rawValue }
@@ -14,7 +15,19 @@ public enum Language: String, CaseIterable, Sendable, Codable, Identifiable, Com
         case .catalan: "català"
         case .italian: "italiano"
         case .spanish: "español"
+        case .french: "français"
         case .english: "English"
+        }
+    }
+
+    /// The system voice used to read words aloud (Catalan: ca-ES, Spanish: es-ES…).
+    public var voice: String {
+        switch self {
+        case .catalan: "ca-ES"
+        case .italian: "it-IT"
+        case .spanish: "es-ES"
+        case .french: "fr-FR"
+        case .english: "en-GB"
         }
     }
 

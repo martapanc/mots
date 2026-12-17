@@ -14,7 +14,7 @@ final class AppModel {
     private(set) var notes: UserNotes
 
     /// Exact matches in these languages come first, in this order.
-    let preferred: [Language] = [.catalan, .italian, .spanish, .english]
+    let preferred: [Language] = [.catalan, .italian, .spanish, .french, .english]
 
     /// Called after favourites, history or notes change (the app refreshes Spotlight and the widget).
     @ObservationIgnored var onChange: (() -> Void)?

@@ -6,7 +6,7 @@ import MotsCore
 /// It runs in the app (openAppWhenRun), which picks the word up from the shared defaults.
 struct LookUpWordIntent: AppIntent {
     static let title: LocalizedStringResource = "Look up a word"
-    static let description = IntentDescription("Opens a word in Mots, in Catalan, Italian, Spanish or English.")
+    static let description = IntentDescription("Opens a word in Mots, in Catalan, Italian, Spanish, French or English.")
     static let openAppWhenRun = true
 
     @Parameter(title: "Word", requestValueDialog: "Which word?")
@@ -28,11 +28,11 @@ struct LookUpWordIntent: AppIntent {
 }
 
 enum LanguageEntity: String, AppEnum {
-    case catalan = "ca", italian = "it", spanish = "es", english = "en"
+    case catalan = "ca", italian = "it", spanish = "es", french = "fr", english = "en"
 
     static let typeDisplayRepresentation: TypeDisplayRepresentation = "Language"
     static let caseDisplayRepresentations: [LanguageEntity: DisplayRepresentation] = [
-        .catalan: "Catalan", .italian: "Italian", .spanish: "Spanish", .english: "English",
+        .catalan: "Catalan", .italian: "Italian", .spanish: "Spanish", .french: "French", .english: "English",
     ]
 
     var language: Language { Language(rawValue: rawValue)! }

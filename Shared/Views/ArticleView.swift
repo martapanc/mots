@@ -63,6 +63,7 @@ struct ArticleView: View {
         .toolbar { toolbar }
         .sheet(item: $glosbe) { SafariView(url: $0).ignoresSafeArea() }
         .sheet(isPresented: $editingNotes) { NotesEditor(ref: current) }
+        .onDisappear { Speech.shared.stop() }
         .navigationDestination(isPresented: $showingConjugation) {
             if let conjugation = article?.conjugation { ConjugationView(conjugation: conjugation) }
         }
@@ -77,6 +78,11 @@ struct ArticleView: View {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
                     Text(article.word).font(.largeTitle.weight(.bold))
                     LanguageBadge(language: article.language)
+                    Spacer(minLength: 0)
+                    Button("Listen", systemImage: "speaker.wave.2.fill") { Speech.shared.say(article.word, in: article.language) }
+                        .labelStyle(.iconOnly)
+                        .font(.title3)
+                        .buttonStyle(.borderless)
                 }
                 if let entry = article.entries.first {
                     // Wiktionary's headline, without the pronunciation notes it sometimes adds after a ";".
@@ -204,7 +210,7 @@ struct ArticleView: View {
         ForEach(article.entries) { entry in
             Section {
                 ForEach(Array(entry.senses.enumerated()), id: \.offset) { index, sense in
-                    SenseRow(number: index + 1, sense: sense)
+                    SenseRow(number: index + 1, sense: sense, language: article.language)
                 }
             } header: {
                 Text(article.entries.count > 1 ? "\(entry.partOfSpeech) · \(entry.head?.components(separatedBy: "; ").first ?? entry.word)" : entry.partOfSpeech)
@@ -306,6 +312,7 @@ struct HideableChip: View {
         TermChip(language: language, word: term, note: note, faded: faded || hidden, struck: hidden)
             .contextMenu {
                 Button("Open \(term)", systemImage: "arrow.up.right") { model.open(WordRef(language: language, word: term)) }
+                Button("Listen", systemImage: "speaker.wave.2") { Speech.shared.say(term, in: language) }
                 if hidden {
                     Button("Show again", systemImage: "eye") {
                         model.updateNotes { $0.setHidden(false, term, in: language, for: word.word, in: word.language) }
@@ -323,6 +330,8 @@ struct HideableChip: View {
 struct SenseRow: View {
     let number: Int
     let sense: Sense
+    /// The examples' language, for reading them aloud.
+    let language: Language
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
@@ -333,11 +342,18 @@ struct SenseRow: View {
                 }
                 Text(sense.gloss)
                 ForEach(sense.examples, id: \.self) { example in
-                    VStack(alignment: .leading, spacing: 1) {
-                        Text(example.text).italic()
-                        if let translation = example.translation {
-                            Text(translation).foregroundStyle(.secondary)
+                    HStack(alignment: .firstTextBaseline) {
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text(example.text).italic()
+                            if let translation = example.translation {
+                                Text(translation).foregroundStyle(.secondary)
+                            }
                         }
+                        Spacer(minLength: 4)
+                        Button("Listen", systemImage: "speaker.wave.2") { Speech.shared.say(example.text, in: language) }
+                            .labelStyle(.iconOnly)
+                            .buttonStyle(.borderless)
+                            .foregroundStyle(.secondary)
                     }
                     .font(.subheadline)
                     .padding(.leading, 8)

@@ -58,9 +58,9 @@ struct SearchView: View {
     @ViewBuilder private var home: some View {
         if model.favourites.isEmpty && model.history.isEmpty {
             ContentUnavailableView(
-                "Català · italiano · español · English",
+                "Català · italiano · español · français · English",
                 systemImage: "character.book.closed",
-                description: Text("Type a word in any of the four languages.")
+                description: Text("Type a word in any of the five languages.")
             )
             .listRowBackground(Color.clear)
         }

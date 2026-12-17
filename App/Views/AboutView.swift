@@ -10,7 +10,7 @@ struct AboutView: View {
         NavigationStack {
             List {
                 Section {
-                    Text("Mots is a Catalan, Italian, Spanish and English dictionary that works offline. Translations are grouped by meaning, so you can see which word fits which sense.")
+                    Text("Mots is a Catalan, Italian, Spanish, French and English dictionary that works offline. Translations are grouped by meaning, so you can see which word fits which sense.")
                 }
                 Section("Sources") {
                     source(
@@ -20,7 +20,7 @@ struct AboutView: View {
                     )
                     source(
                         "Apertium",
-                        "Bilingual word lists (Catalan–Italian, Spanish–Catalan, English–Catalan and others), shown as “Other translations”. Licence: GPL.",
+                        "Bilingual word lists (Catalan–Italian, Spanish–Catalan, French–Catalan, English–Catalan and others), shown as “Other translations”. Licence: GPL.",
                         "https://www.apertium.org"
                     )
                     source(

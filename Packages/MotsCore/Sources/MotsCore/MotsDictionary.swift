@@ -208,7 +208,7 @@ public final class MotsDictionary: @unchecked Sendable {
         return bases
     }
 
-    /// fer-se → fer, anar-se'n → anar, alzarsi → alzare, irse → ir.
+    /// fer-se → fer, anar-se'n → anar, alzarsi → alzare, irse → ir, se souvenir → souvenir.
     static func withoutPronoun(_ word: String, in language: Language) -> String? {
         switch language {
         case .catalan:
@@ -222,6 +222,11 @@ public final class MotsDictionary: @unchecked Sendable {
         case .italian:
             for ending in ["arsi", "ersi", "irsi"] where word.hasSuffix(ending) {
                 return String(word.dropLast(2)) + "e"
+            }
+        case .french:
+            // se souvenir → souvenir, s'asseoir → asseoir.
+            for prefix in ["se ", "s'", "s’"] where word.hasPrefix(prefix) {
+                return String(word.dropFirst(prefix.count))
             }
         case .english:
             break
