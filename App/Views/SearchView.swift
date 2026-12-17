@@ -9,6 +9,15 @@ struct SearchView: View {
     @State private var hits: [SearchHit] = []
     @State private var showingAbout = false
     @State private var showingPractica = false
+    @State private var wordOfTheDay: WidgetSnapshot.Word?
+    @FocusState private var searchFocused: Bool
+
+    /// Shown while there's no history yet: one tap to see what the dictionary does.
+    private let tryWords: [WordRef] = [
+        WordRef(language: .catalan, word: "enyorar"), WordRef(language: .catalan, word: "tafaner"),
+        WordRef(language: .catalan, word: "vaig"), WordRef(language: .italian, word: "fatto"),
+        WordRef(language: .spanish, word: "madrugar"), WordRef(language: .french, word: "manquer"),
+    ]
 
     var body: some View {
         @Bindable var model = model
@@ -31,7 +40,8 @@ struct SearchView: View {
             }
             .navigationTitle("Mots")
             .navigationDestination(for: WordRef.self) { ArticleView(ref: $0) }
-            .searchable(text: $query, prompt: "Search in any language")
+            .searchable(text: $query, prompt: scope.map { "Search in \($0.name)" } ?? "Search in any language")
+            .searchFocused($searchFocused)
             .searchScopes($scope, activation: .onTextEntry) {
                 Text("All").tag(Language?.none)
                 ForEach(Language.allCases) { Text($0.short).tag(Language?.some($0)) }
@@ -39,6 +49,11 @@ struct SearchView: View {
             .textInputAutocapitalization(.never)
             .autocorrectionDisabled()
             .task(id: "\(query)|\(scope?.code ?? "")") { await search() }
+            .task(id: model.favourites) {
+                // The app rewrites the widget's snapshot a second after favourites change.
+                try? await Task.sleep(for: .seconds(1.5))
+                wordOfTheDay = WidgetSnapshot.load()?.word(for: .now)
+            }
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button("About", systemImage: "info.circle") { showingAbout = true }
@@ -56,13 +71,34 @@ struct SearchView: View {
     }
 
     @ViewBuilder private var home: some View {
-        if model.favourites.isEmpty && model.history.isEmpty {
-            ContentUnavailableView(
-                "Català · italiano · español · français · English",
-                systemImage: "character.book.closed",
-                description: Text("Type a word in any of the five languages.")
-            )
-            .listRowBackground(Color.clear)
+        Section {
+            LanguageChips(selected: scope) { language in
+                scope = scope == language ? nil : language
+                searchFocused = true
+            }
+        } footer: {
+            Text(scope.map { "Searching in \($0.name) only. Tap it again for all five." }
+                ?? "Type a word in any of the five languages, or pick one to search in.")
+        }
+        .listRowBackground(Color.clear)
+        .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 4, trailing: 0))
+        if let word = wordOfTheDay {
+            Section("Word of the day") {
+                Button { model.open(WordRef(language: word.language, word: word.word)) } label: {
+                    WordOfTheDayCard(word: word)
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        if model.history.isEmpty {
+            Section("Try") {
+                FlowLayout {
+                    ForEach(tryWords) { ref in
+                        TermChip(language: ref.language, word: ref.word)
+                    }
+                }
+                .padding(.vertical, 4)
+            }
         }
         if !model.favourites.isEmpty {
             Section {
@@ -114,6 +150,58 @@ struct SearchView: View {
         guard !Task.isCancelled else { return }
         let found = await model.search(query, in: scope)
         if !Task.isCancelled { hits = found }
+    }
+}
+
+/// The five languages, each a chip in its colour that wraps onto the next line (never cut off). Tapping one
+/// searches in that language only.
+struct LanguageChips: View {
+    let selected: Language?
+    var select: (Language) -> Void
+
+    var body: some View {
+        FlowLayout(spacing: 8) {
+            ForEach(Language.allCases) { language in
+                let on = selected == language
+                Button { select(language) } label: {
+                    HStack(spacing: 6) {
+                        Text(language.short).font(.caption.weight(.bold).monospaced())
+                        Text(language.name).font(.subheadline.weight(.medium))
+                    }
+                    .foregroundStyle(on ? Color.white : language.tint)
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 7)
+                    .background(on ? language.tint : language.tint.opacity(0.13), in: .capsule)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Search in \(language.name)")
+                .accessibilityAddTraits(on ? .isSelected : [])
+            }
+        }
+    }
+}
+
+/// Today's word (the widget's), with its translations.
+struct WordOfTheDayCard: View {
+    let word: WidgetSnapshot.Word
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Text(word.word).font(.title2.weight(.bold))
+                LanguageBadge(language: word.language)
+                Spacer(minLength: 0)
+                Image(systemName: "chevron.right").font(.caption).foregroundStyle(.tertiary)
+            }
+            ForEach(word.translations, id: \.language) { translation in
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    LanguageBadge(language: translation.language)
+                    Text(translation.words.joined(separator: ", ")).foregroundStyle(.secondary)
+                }
+            }
+        }
+        .padding(.vertical, 4)
+        .contentShape(.rect)
     }
 }
 

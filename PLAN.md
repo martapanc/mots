@@ -244,3 +244,15 @@ Decisions:
 - **Checked on the simulator:** *manquer* (FR) and *petó* (CA) pages, the voices on the simulator, and that
   *enyorar* now lists FR *languir, manquer, regretter*. 23 MotsCore tests pass. Not heard: the simulator
   screenshots can't play sound, so hearing the voices is left to you on the phone.
+
+## Home screen polish (17 Dec 2026)
+
+- **Language names never cut:** the one-line title "Català · italiano · español · français · English" was
+  truncated on the phone. It's now five coloured chips (code and name) that wrap onto as many lines as they
+  need. Tapping one searches in that language only (the search field says "Search in català"); tapping it
+  again goes back to all five. Checked at the default text size and at Accessibility Medium.
+- **Word of the day card** on the home screen: the widget's word, with its translations. Tapping it opens the
+  word.
+- **Try:** six example words (CA *enyorar*, *tafaner*, *vaig*; IT *fatto*; ES *madrugar*; FR *manquer*)
+  while the history is empty.
+- **Your own words** have a person icon in search results.
