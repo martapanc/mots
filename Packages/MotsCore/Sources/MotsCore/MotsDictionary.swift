@@ -1,0 +1,223 @@
+import Foundation
+
+/// The dictionary: search as you type, and the full page for a word. Reads the SQLite file built by
+/// tools/build_db.py (schema in Resources/schema.sql). Safe to share between tasks: queries run one at a time.
+public final class MotsDictionary: @unchecked Sendable {
+    private let db: SQLiteConnection
+    private let lock = NSLock()
+
+    /// Opens a dictionary database read-only.
+    public init(path: String) throws {
+        db = try SQLiteConnection(path: path)
+    }
+
+    /// Creates an empty database with the dictionary's schema (tests and tools).
+    public static func create(at path: String) throws -> SQLiteBuilder {
+        let connection = try SQLiteConnection(path: path, readOnly: false)
+        let schema = try String(contentsOf: Bundle.module.url(forResource: "schema", withExtension: "sql")!, encoding: .utf8)
+        try connection.execute(schema)
+        return SQLiteBuilder(connection: connection)
+    }
+
+    private func locked<T>(_ body: () throws -> T) rethrows -> T {
+        lock.lock()
+        defer { lock.unlock() }
+        return try body()
+    }
+
+    // MARK: Search
+
+    /// Words starting with `query` (accents, case and the middle dot ignored), best first: exact matches,
+    /// then headwords before inflected forms, then the words the dictionary knows most about.
+    public func search(_ query: String, in language: Language? = nil, limit: Int = 40) throws -> [SearchHit] {
+        let key = fold(query)
+        guard !key.isEmpty else { return [] }
+        // Everything starting with `key` sorts between `key` and `key` + the highest code point.
+        var sql = """
+            SELECT lang, word, lemma, note FROM headword
+            WHERE fold >= ?1 AND fold < ?1 || char(1114111)
+            """
+        var parameters: [any SQLiteValue] = [key]
+        if let language {
+            sql += " AND lang = ?3"
+            parameters += [limit, language.code]
+        } else {
+            parameters += [limit]
+        }
+        // Short prefixes match a large share of the dictionary: skip forms there, they're found once typed out.
+        if key.count < 3 { sql += " AND (lemma = '' OR fold = ?1)" }
+        sql += " ORDER BY fold = ?1 DESC, lemma = '' DESC, rank DESC, length(fold) LIMIT ?2"
+        return try locked {
+            try db.query(sql, parameters) { row in
+                let lemma = row.string(2) ?? ""
+                return SearchHit(
+                    language: Language(rawValue: row.string(0)!)!,
+                    word: row.string(1)!,
+                    lemma: lemma.isEmpty ? nil : lemma,
+                    note: row.string(3).map { lemma.isEmpty ? $0 : expandFormNote($0) }
+                )
+            }
+        }
+    }
+
+    // MARK: Articles
+
+    /// The page for `word`. If the dictionary has nothing under that exact word, follows it to its base
+    /// word: an inflected form (vaig → anar) or a pronominal verb (fer-se → fer).
+    public func article(for word: String, in language: Language) throws -> Article {
+        var direct = try exactArticle(for: word, in: language)
+        let bases = try baseWords(for: word, in: language).filter { $0.0 != word }
+        // Word-list pairs alone are weak: a form of a real entry is a better page (cases → casa).
+        if direct.entries.isEmpty && direct.meanings.isEmpty {
+            for (base, note) in bases {
+                var article = try exactArticle(for: base, in: language)
+                if !article.entries.isEmpty || !article.meanings.isEmpty {
+                    article.arrivedFrom = Redirect(word: word, note: note)
+                    return article
+                }
+            }
+        }
+        // fatto is an adjective, and also the past participle of fare.
+        direct.alsoFormOf = bases.filter { $0.1 != "pronominal" }.map { Redirect(word: $0.0, note: $0.1) }
+        return direct
+    }
+
+    private func exactArticle(for word: String, in language: Language) throws -> Article {
+        try locked {
+            let entries = try db.query(
+                "SELECT id, word, pos, head, ipa, senses FROM entry WHERE lang = ?1 AND word = ?2 ORDER BY id",
+                [language.code, word]
+            ) { row in
+                Entry(
+                    id: row.int(0), word: row.string(1)!, partOfSpeech: row.string(2)!,
+                    head: row.string(3), ipa: row.string(4),
+                    senses: (try? JSONDecoder().decode([Sense].self, from: Data(row.string(5)!.utf8))) ?? []
+                )
+            }
+            let meanings = try self.meanings(for: word, in: language)
+            let shown = Dictionary(grouping: meanings.flatMap { m in m.words.flatMap { lang, terms in terms.map { (lang, $0.word) } } }) { $0.0 }
+                .mapValues { Set($0.map(\.1)) }
+            var other: [Language: [OtherTranslation]] = [:]
+            let pairs = try db.query(
+                """
+                SELECT lang_b, word_b, source FROM pair WHERE lang_a = ?1 AND word_a = ?2
+                UNION ALL
+                SELECT lang_a, word_a, source FROM pair WHERE lang_b = ?1 AND word_b = ?2
+                """,
+                [language.code, word]
+            ) { row in (Language(rawValue: row.string(0)!), row.string(1)!, row.string(2)!) }
+            for (lang, target, source) in pairs {
+                guard let lang, lang != language, !(shown[lang]?.contains(target) ?? false) else { continue }
+                if let i = other[lang]?.firstIndex(where: { $0.word == target }) {
+                    other[lang]![i].sources.append(source)
+                } else {
+                    other[lang, default: []].append(OtherTranslation(word: target, sources: [source]))
+                }
+            }
+            // Pairs two sources agree on first.
+            other = other.mapValues { $0.sorted { ($0.sources.count, $1.word) > ($1.sources.count, $0.word) } }
+            return Article(language: language, word: word, entries: entries, meanings: meanings, otherTranslations: other)
+        }
+    }
+
+    /// The meanings a word belongs to, best first: meanings with words in more languages, then in
+    /// Wiktionary's own order. Within a language, plain words come before ones with usage labels.
+    private func meanings(for word: String, in language: Language) throws -> [Meaning] {
+        var byID: [Int64: Meaning] = [:]
+        var order: [Int64] = []
+        _ = try db.query(
+            """
+            SELECT m.id, m.en, m.pos, m.gloss, w.lang, w.word, w.note
+            FROM meaning m JOIN meaning_word w ON w.meaning_id = m.id
+            WHERE m.id IN (SELECT meaning_id FROM meaning_word WHERE lang = ?1 AND word = ?2)
+            ORDER BY m.id, w.rowid
+            """,
+            [language.code, word]
+        ) { row in
+            let id = row.int(0)
+            if byID[id] == nil {
+                byID[id] = Meaning(id: id, english: row.string(1)!, partOfSpeech: row.string(2)!, gloss: row.string(3)!, words: [:])
+                order.append(id)
+            }
+            if let lang = Language(rawValue: row.string(4)!) {
+                byID[id]!.words[lang, default: []].append(Term(row.string(5)!, note: row.string(6)))
+            }
+        }
+        let others = Language.allCases.filter { $0 != language }
+        return order.enumerated().map { index, id in
+            var meaning = byID[id]!
+            meaning.words = meaning.words.mapValues { terms in
+                terms.enumerated().sorted { a, b in
+                    (Self.labelled(a.element), a.offset) < (Self.labelled(b.element), b.offset)
+                }.map(\.element)
+            }
+            return (meaning, index)
+        }
+        .sorted { a, b in
+            let la = others.filter { a.0.words[$0] != nil }.count, lb = others.filter { b.0.words[$0] != nil }.count
+            return la != lb ? la > lb : a.1 < b.1
+        }
+        .map(\.0)
+    }
+
+    /// Words with a usage label (colloquial, a region) sort after plain ones. Gender alone doesn't count.
+    private static func labelled(_ term: Term) -> Int {
+        guard let note = term.note else { return 0 }
+        return ["m", "f", "n", "pl", "m, pl", "f, pl"].contains(note) ? 0 : 1
+    }
+
+    /// Words this one may be a form of: inflected forms from Wiktionary, then the verb without its pronoun.
+    private func baseWords(for word: String, in language: Language) throws -> [(String, String?)] {
+        var bases: [(String, String?)] = try locked {
+            try db.query(
+                "SELECT lemma, note FROM headword WHERE fold = ?1 AND lang = ?2 AND word = ?3 AND lemma != ''",
+                [fold(word), language.code, word]
+            ) { row in (row.string(0)!, row.string(1).map(expandFormNote)) }
+        }
+        if let verb = Self.withoutPronoun(word, in: language) {
+            bases.append((verb, "pronominal"))
+        }
+        return bases
+    }
+
+    /// fer-se → fer, anar-se'n → anar, alzarsi → alzare, irse → ir.
+    static func withoutPronoun(_ word: String, in language: Language) -> String? {
+        switch language {
+        case .catalan:
+            for suffix in ["-se'n", "-se’n", "-se", "'s", "’s", "-ne", "-'n", "-’n"] where word.hasSuffix(suffix) {
+                return String(word.dropLast(suffix.count))
+            }
+        case .spanish:
+            for ending in ["arse", "erse", "irse", "írse"] where word.hasSuffix(ending) {
+                return String(word.dropLast(2))
+            }
+        case .italian:
+            for ending in ["arsi", "ersi", "irsi"] where word.hasSuffix(ending) {
+                return String(word.dropLast(2)) + "e"
+            }
+        case .english:
+            break
+        }
+        return nil
+    }
+
+    /// Build date and sources, from the `meta` table.
+    public func info() throws -> [String: String] {
+        try locked {
+            Dictionary(uniqueKeysWithValues: try db.query("SELECT key, value FROM meta") { ($0.string(0)!, $0.string(1)!) })
+        }
+    }
+}
+
+/// Writes rows into a new database. Used by tests to build small fixture dictionaries.
+public final class SQLiteBuilder {
+    let connection: SQLiteConnection
+
+    init(connection: SQLiteConnection) {
+        self.connection = connection
+    }
+
+    public func execute(_ sql: String) throws {
+        try connection.execute(sql)
+    }
+}

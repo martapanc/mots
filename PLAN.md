@@ -105,3 +105,30 @@ Decisions for Phase 1:
    English Wiktionary extracts for those languages: Italian 77 MB and Spanish 103 MB compressed. These are
    downloaded at the start of Phase 1.
 5. Gaps get the Open in Glosbe button, and later your own entries (Phase 3).
+
+## Phase 1 results (17 Dec 2026): done
+
+- **Build:** `python3 -I tools/build_db.py data/raw data/mots.sqlite` (about 65 s) writes `data/mots.sqlite`
+  (240 MB, not committed). Changed from the plan: the builder is Python, not Swift. It's a one-off Mac step that
+  reads 4 GB of JSON, and Python is quicker for that. The app side is Swift.
+- **Contents:** 33k Catalan, 162k Italian, 114k Spanish and 78k English headwords; 110k shared meanings
+  (English Wiktionary translation tables); 318k plain word pairs (Apertium plus Italian Wiktionary); 1.2M
+  inflected forms.
+- **Size:** 240 MB, over the 50–150 MB guess. That's the real content: definitions and examples (~60 MB) and
+  1.8M searchable words. Already cut: long form notes are abbreviated ("1sg pres ind"), Spanish clitic forms
+  (*dámelo*) and English examples are dropped, and the search table is stored sorted so it needs no extra
+  index (404 → 240 MB). If it matters on the phone, conjugated forms could be dropped later (verbs would then
+  be found only by infinitive).
+- **Search:** a sorted index on a folded key (lower case, no accents, no middle dot) instead of FTS5. Prefix
+  search over everything takes 1–30 ms. Exact matches come first, then headwords before forms, then by how much
+  the dictionary has on the word. Prefixes of 1–2 letters leave out inflected forms. FTS5 can come back if we
+  want to search inside definitions.
+- **`Packages/MotsCore`** (Swift, no UI): `MotsDictionary.search(_:in:)` and `article(for:in:)`. An article has
+  Wiktionary entries (head line, IPA, senses with examples), meanings across the four languages, best first, with
+  plain words before labelled ones, and other translations from the word lists, without repeats.
+  - It follows forms and pronominal verbs: *vaig* → *anar*, *cases* → *casa*, *fer-se* → *fer*,
+    *alzarsi* → *alzare*.
+  - It also links a word that is both an entry and a form: *fatto* → also the past participle of *fare*.
+- **Checks:** 14 Swift Testing tests on a fixture dictionary (`swift test`). The Swift and Python search keys
+  agree on 100,000 random real words. The Mac command-line tool `mots` (`swift run mots ../../data/mots.sqlite
+  show ca enyorar`) shows the whole article.
