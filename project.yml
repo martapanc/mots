@@ -21,15 +21,27 @@ targets:
     platform: iOS
     sources:
       - path: App
+      - path: Shared
       - path: data/mots.sqlite
         buildPhase: resources
     dependencies:
       - package: MotsCore
+      - target: MotsLookup
+      - target: MotsWidgets
+    entitlements:
+      path: App/Mots.entitlements
+      properties:
+        # Favourites, history, your notes and the widget's snapshot (PLAN.md, phase 3).
+        com.apple.security.application-groups: [group.com.martacodes.mots]
     info:
       path: App/Info.plist
       properties:
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        # mots://word/ca/enyorar: the widget opens words with it.
+        CFBundleURLTypes:
+          - CFBundleURLName: com.martacodes.mots
+            CFBundleURLSchemes: [mots]
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.martacodes.mots
@@ -44,3 +56,67 @@ targets:
         INFOPLIST_KEY_ITSAppUsesNonExemptEncryption: NO
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+
+  # "Look up in Mots" in the share sheet. Reads the dictionary from the app bundle (no second copy).
+  MotsLookup:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: ShareExtension
+      - path: Shared
+    dependencies:
+      - package: MotsCore
+    entitlements:
+      path: ShareExtension/MotsLookup.entitlements
+      properties:
+        com.apple.security.application-groups: [group.com.martacodes.mots]
+    info:
+      path: ShareExtension/Info.plist
+      properties:
+        CFBundleDisplayName: Look up in Mots
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.share-services
+          NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).ShareViewController
+          NSExtensionAttributes:
+            NSExtensionActivationRule:
+              NSExtensionActivationSupportsText: true
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.martacodes.mots.lookup
+        MARKETING_VERSION: "0.1.0"
+        CURRENT_PROJECT_VERSION: "1"
+        TARGETED_DEVICE_FAMILY: "1"
+        CODE_SIGN_STYLE: Automatic
+        SKIP_INSTALL: YES
+
+  # "Word of the day" widget: reads the snapshot the app writes to the App Group.
+  MotsWidgets:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: Widgets
+      - path: Shared/SharedStore.swift
+    dependencies:
+      - package: MotsCore
+    entitlements:
+      path: Widgets/MotsWidgets.entitlements
+      properties:
+        com.apple.security.application-groups: [group.com.martacodes.mots]
+    info:
+      path: Widgets/Info.plist
+      properties:
+        CFBundleDisplayName: Mots
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.martacodes.mots.widgets
+        MARKETING_VERSION: "0.1.0"
+        CURRENT_PROJECT_VERSION: "1"
+        TARGETED_DEVICE_FAMILY: "1"
+        CODE_SIGN_STYLE: Automatic
+        SKIP_INSTALL: YES

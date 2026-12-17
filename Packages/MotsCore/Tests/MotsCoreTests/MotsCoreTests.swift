@@ -33,6 +33,7 @@ private func fixture() throws -> MotsDictionary {
           ('fet', 'ca', 'fet', '', 'fact', 10), ('fet', 'ca', 'fet', 'fer', 'pp', 0),
           ('cases', 'ca', 'cases', '', NULL, 1), ('casa', 'it', 'casa', '', 'house', 90), ('casa', 'ca', 'Casà', '', NULL, 1), ('cases', 'ca', 'cases', 'casa', 'pl', 0), ('casa', 'ca', 'casa', '', 'house', 40);
         INSERT INTO meta VALUES ('built', '2026-12-17');
+        INSERT INTO conjugation VALUES ('ca', 'anar', '{"inf":"anar","ger":"anant","pp":["anat","anada","anats","anades"],"ind.pres":[["vaig"],["vas"],["va"],["anem"],["aneu"],["van"]],"ind.pret":[["aní"],["anares"],["anà"],["anàrem"],["anàreu"],["anaren"]],"imp":[[],["ves"],["vagi"],["anem"],["aneu"],["vagin"]]}');
         """#)
     return try MotsDictionary(path: path)
 }
@@ -130,6 +131,17 @@ private func fixture() throws -> MotsDictionary {
     let article = try fixture().article(for: "fet", in: .catalan)
     #expect(article.word == "fet")
     #expect(article.alsoFormOf == [Redirect(word: "fer", note: "past participle")])
+}
+
+@Test func verbsHaveTheirConjugation() throws {
+    let conjugation = try #require(try fixture().article(for: "vaig", in: .catalan).conjugation)
+    #expect(conjugation.infinitive == "anar")
+    #expect(conjugation.participles == ["anat", "anada", "anats", "anades"])
+    // Stored tenses in display order, with the periphrastic past after the simple past.
+    #expect(conjugation.tenses.map(\.id) == ["ind.pres", "ind.pret", "ind.perif", "imp"])
+    #expect(conjugation.tenses[2].forms[0] == ["vaig anar"])
+    #expect(conjugation.tenses[3].forms[0].isEmpty)  // no 1st person singular imperative
+    #expect(try fixture().article(for: "enyorar", in: .catalan).conjugation == nil)
 }
 
 @Test func unknownWordsGiveAnEmptyArticle() throws {

@@ -96,6 +96,57 @@ def form_note(gloss, tags=()):
     return short(note, 40)
 
 
+TENSES = [
+    ("ind.pres", {"indicative", "present"}), ("ind.impf", {"indicative", "imperfect"}),
+    ("ind.pret", {"indicative", "preterite"}), ("ind.fut", {"indicative", "future"}),
+    ("ind.cond", {"conditional"}), ("subj.pres", {"subjunctive", "present"}),
+    ("subj.impf", {"subjunctive", "imperfect"}), ("imp", {"imperative"}),
+]
+conjugations = {}  # (lang, word) -> tables
+
+
+def conjugation(d):
+    """The verb's first conjugation table (Wiktionary may add a second, e.g. anar as an auxiliary)."""
+    tables, seen_table = {}, 0
+    for f in d.get("forms", []):
+        if f.get("source") != "conjugation":
+            continue
+        tags = set(f.get("tags", []))
+        if "table-tags" in tags:
+            seen_table += 1
+            if seen_table > 1:
+                break
+            continue
+        form = clean(f.get("form", ""))
+        if not form or form == "-" or "negative" in tags or "inflection-template" in tags:
+            continue
+        if "infinitive" in tags:
+            tables.setdefault("inf", form)
+        elif "gerund" in tags:
+            tables.setdefault("ger", form)
+        elif "participle" in tags and "past" in tags:
+            slot = (0 if "masculine" in tags else 1) + (2 if "plural" in tags else 0)
+            pp = tables.setdefault("pp", ["", "", "", ""])
+            pp[slot] = pp[slot] or form
+        else:
+            key = next((k for k, need in TENSES if need <= tags), None)
+            if key is None:
+                continue
+            if "first-person" in tags:
+                person = 0
+            elif "second-person" in tags:
+                person = 1
+            elif "third-person" in tags or "second-person-semantically" in tags:
+                person = 2
+            else:
+                continue
+            slot = person + (3 if "plural" in tags else 0)
+            row = tables.setdefault(key, [[] for _ in range(6)])
+            if form not in row[slot]:
+                row[slot].append(form)
+    return tables if any(k.startswith("ind.") for k in tables) else None
+
+
 def add_entry(lang, d, keep_entry=True):
     """Store a Wiktionary entry; its form-of senses become searchable forms instead."""
     word = clean(d["word"])
@@ -129,6 +180,10 @@ def add_entry(lang, d, keep_entry=True):
     if not senses:
         return
     senses = senses[:10]
+    if lang == "ca" and d.get("pos") == "verb" and (lang, word) not in conjugations:
+        tables = conjugation(d)
+        if tables:
+            conjugations[(lang, word)] = tables
     head = (d.get("head_templates") or [{}])[0].get("expansion")
     ipa = next((x["ipa"] for x in d.get("sounds", []) if x.get("ipa")), None)
     db.execute(
@@ -270,6 +325,11 @@ for lang, form, lemma, note in forms:
 db.executemany("INSERT OR IGNORE INTO headword VALUES (?,?,?,?,?,?)", sorted(rows))
 log(f"headwords: {len(known):,}; forms: {len(seen):,}")
 
+db.executemany(
+    "INSERT INTO conjugation VALUES (?,?,?)",
+    [(l, w, json.dumps(t, ensure_ascii=False, separators=(",", ":"))) for (l, w), t in conjugations.items()],
+)
+log(f"conjugation tables: {len(conjugations):,}")
 db.executemany(
     "INSERT INTO meta VALUES (?,?)",
     [

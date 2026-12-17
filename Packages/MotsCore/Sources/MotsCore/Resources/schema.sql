@@ -43,6 +43,13 @@ CREATE TABLE pair (
 CREATE INDEX pair_a ON pair (lang_a, word_a);
 CREATE INDEX pair_b ON pair (lang_b, word_b);
 
+-- Verb conjugation tables (Catalan for now), one JSON object per verb:
+-- {"inf": "anar", "ger": "anant", "pp": ["anat", "anada", "anats", "anades"],
+--  "ind.pres": [["vaig"], ["vas"], ["va"], ["anem"], ["aneu"], ["van"]], …}
+-- Tenses: ind.pres ind.impf ind.pret ind.fut ind.cond subj.pres subj.impf imp. Six persons: 1sg 2sg 3sg 1pl 2pl 3pl
+-- (imperative: 2sg, formal 3sg, 1pl, 2pl, formal 3pl). Each slot is a list: some have variants.
+CREATE TABLE conjugation (lang TEXT NOT NULL, word TEXT NOT NULL, tables TEXT NOT NULL, PRIMARY KEY (lang, word));
+
 -- Everything you can search for: headwords, words that only appear in translations, and inflected forms.
 CREATE TABLE headword (
     fold TEXT NOT NULL,

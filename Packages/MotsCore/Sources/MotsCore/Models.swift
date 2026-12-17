@@ -116,6 +116,8 @@ public struct Article: Sendable {
     public var meanings: [Meaning]
     /// Translations only the word lists have, by language; words already in `meanings` are left out.
     public var otherTranslations: [Language: [OtherTranslation]]
+    /// The verb's conjugation table, when the dictionary has one.
+    public var conjugation: Conjugation?
 
     public var isEmpty: Bool { entries.isEmpty && meanings.isEmpty && otherTranslations.isEmpty }
 }

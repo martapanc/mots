@@ -36,13 +36,20 @@ struct TermChip: View {
     let word: String
     var note: String? = nil
     var faded = false
+    /// Your own translation: marked with a person icon.
+    var mine = false
+    /// Marked wrong by you (shown only with "Show hidden").
+    var struck = false
 
     var body: some View {
         Button {
             model.open(WordRef(language: language, word: word))
         } label: {
             HStack(spacing: 4) {
-                Text(word).font(.body.weight(faded ? .regular : .medium))
+                if mine {
+                    Image(systemName: "person.fill").font(.caption2).foregroundStyle(language.tint)
+                }
+                Text(word).font(.body.weight(faded ? .regular : .medium)).strikethrough(struck)
                 if let note {
                     Text(note).font(.caption).foregroundStyle(.secondary)
                 }
@@ -54,6 +61,7 @@ struct TermChip: View {
         }
         .buttonStyle(.plain)
         .accessibilityHint("Opens \(word)")
+        .accessibilityValue(mine ? "Your translation" : struck ? "Marked wrong" : "")
     }
 }
 

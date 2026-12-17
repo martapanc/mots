@@ -1,49 +1,71 @@
 import MotsCore
 import SwiftUI
 
-/// A word's page: translations grouped by meaning, other translations, then Wiktionary's definitions.
+/// A word's page: your notes, translations grouped by meaning, other translations, conjugation, then
+/// Wiktionary's definitions.
 struct ArticleView: View {
     @Environment(AppModel.self) private var model
     let ref: WordRef
     @State private var article: Article?
     @State private var showAllMeanings = false
+    @State private var showHidden = false
+    @State private var editingNotes = false
     @State private var glosbe: URL?
+    @State private var showingConjugation = false
 
     /// Meanings shown before "Show all".
     private let firstMeanings = 6
+
+    /// The word the page is about (after following a form to its base word).
+    private var current: WordRef { WordRef(language: ref.language, word: article?.word ?? ref.word) }
+    private var mine: UserEntry? { model.userEntry(for: current) }
 
     var body: some View {
         List {
             if let article {
                 header(article)
-                if article.isEmpty {
+                yourNotes
+                if article.isEmpty && mine == nil {
                     ContentUnavailableView {
                         Label("Not in the dictionary", systemImage: "book.closed")
                     } description: {
-                        Text("Mots has nothing for “\(ref.word)” yet.")
+                        Text("Mots has nothing for “\(ref.word)” yet. Add your own translation, or look it up on Glosbe.")
                     } actions: {
+                        Button("Add a translation") { editingNotes = true }
                         Button("Look it up on Glosbe") { glosbe = glosbeURL(to: Glosbe.defaultTarget(for: ref.language)) }
                     }
                     .listRowBackground(Color.clear)
                 } else {
                     meanings(article)
                     otherTranslations(article)
+                    conjugation(article)
                     definitions(article)
                     Section {
                         Button("Look it up on Glosbe", systemImage: "safari") {
                             glosbe = glosbeURL(to: Glosbe.defaultTarget(for: article.language))
                         }
                     } footer: {
-                        Text("Translations from Wiktionary (CC BY-SA) and Apertium (GPL).")
+                        if hiddenCount(article) > 0 {
+                            Button(showHidden ? "Hide the \(hiddenCount(article)) you marked wrong" : "Show the \(hiddenCount(article)) you marked wrong") {
+                                showHidden.toggle()
+                            }
+                            .font(.footnote)
+                            .padding(.bottom, 6)
+                        }
+                        Text("Translations from Wiktionary (CC BY-SA) and Apertium (GPL). Touch and hold a translation to mark it wrong.")
                     }
                 }
             }
         }
         .listStyle(.insetGrouped)
-        .navigationTitle(article?.word ?? ref.word)
+        .navigationTitle(current.word)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar { toolbar }
         .sheet(item: $glosbe) { SafariView(url: $0).ignoresSafeArea() }
+        .sheet(isPresented: $editingNotes) { NotesEditor(ref: current) }
+        .navigationDestination(isPresented: $showingConjugation) {
+            if let conjugation = article?.conjugation { ConjugationView(conjugation: conjugation) }
+        }
         .task(id: ref) { await load() }
     }
 
@@ -92,12 +114,39 @@ struct ArticleView: View {
         }
     }
 
+    /// Your note and translations, at the top: they're what you trust most.
+    @ViewBuilder private var yourNotes: some View {
+        if let mine {
+            Section {
+                if !mine.note.isEmpty {
+                    Text(mine.note)
+                }
+                ForEach(Language.allCases.filter { !mine.translations(in: $0).isEmpty }) { language in
+                    HStack(alignment: .firstTextBaseline, spacing: 10) {
+                        LanguageBadge(language: language)
+                        FlowLayout {
+                            ForEach(mine.translations(in: language), id: \.self) { word in
+                                TermChip(language: language, word: word, mine: true)
+                            }
+                        }
+                    }
+                }
+            } header: {
+                HStack {
+                    Label("Yours", systemImage: "person.fill")
+                    Spacer()
+                    Button("Edit") { editingNotes = true }.font(.caption)
+                }
+            }
+        }
+    }
+
     @ViewBuilder private func meanings(_ article: Article) -> some View {
         if !article.meanings.isEmpty {
             let shown = showAllMeanings ? article.meanings : Array(article.meanings.prefix(firstMeanings))
             Section {
                 ForEach(shown) { meaning in
-                    MeaningRow(meaning: meaning, from: article.language)
+                    MeaningRow(meaning: meaning, from: article.language, word: current, showHidden: showHidden)
                 }
                 if article.meanings.count > firstMeanings && !showAllMeanings {
                     Button("Show all \(article.meanings.count) meanings") { showAllMeanings = true }
@@ -109,7 +158,9 @@ struct ArticleView: View {
     }
 
     @ViewBuilder private func otherTranslations(_ article: Article) -> some View {
-        let languages = article.otherTranslations.keys.sorted()
+        let languages = article.otherTranslations.keys.sorted().filter { language in
+            article.otherTranslations[language]!.contains { showHidden || !(mine?.isHidden($0.word, in: language) ?? false) }
+        }
         if !languages.isEmpty {
             Section {
                 ForEach(languages) { language in
@@ -117,7 +168,9 @@ struct ArticleView: View {
                         LanguageBadge(language: language)
                         FlowLayout {
                             ForEach(article.otherTranslations[language]!.prefix(12)) { other in
-                                TermChip(language: language, word: other.word, faded: other.sources.count < 2)
+                                if showHidden || !(mine?.isHidden(other.word, in: language) ?? false) {
+                                    HideableChip(word: current, language: language, term: other.word, faded: other.sources.count < 2)
+                                }
                             }
                         }
                     }
@@ -131,6 +184,22 @@ struct ArticleView: View {
         }
     }
 
+    @ViewBuilder private func conjugation(_ article: Article) -> some View {
+        if let conjugation = article.conjugation {
+            Section {
+                Button { showingConjugation = true } label: {
+                    HStack {
+                        Label("Conjugation of \(conjugation.infinitive)", systemImage: "tablecells")
+                        Spacer()
+                        Image(systemName: "chevron.right").font(.caption).foregroundStyle(.tertiary)
+                    }
+                    .contentShape(.rect)
+                }
+                .buttonStyle(.plain)
+            }
+        }
+    }
+
     @ViewBuilder private func definitions(_ article: Article) -> some View {
         ForEach(article.entries) { entry in
             Section {
@@ -138,69 +207,115 @@ struct ArticleView: View {
                     SenseRow(number: index + 1, sense: sense)
                 }
             } header: {
-                Text(article.entries.count > 1 ? "\(entry.partOfSpeech) · \(entry.head ?? entry.word)" : entry.partOfSpeech)
+                Text(article.entries.count > 1 ? "\(entry.partOfSpeech) · \(entry.head?.components(separatedBy: "; ").first ?? entry.word)" : entry.partOfSpeech)
                     .lineLimit(2)
             }
         }
     }
 
     @ToolbarContentBuilder private var toolbar: some ToolbarContent {
-        let current = WordRef(language: ref.language, word: article?.word ?? ref.word)
-        if article?.isEmpty == false {
-            ToolbarItem(placement: .topBarTrailing) {
+        ToolbarItemGroup(placement: .topBarTrailing) {
+            if article.map({ !$0.isEmpty }) ?? false || mine != nil {
                 Button(
                     model.isFavourite(current) ? "Remove from favourites" : "Add to favourites",
-                systemImage: model.isFavourite(current) ? "star.fill" : "star"
+                    systemImage: model.isFavourite(current) ? "star.fill" : "star"
                 ) { model.toggleFavourite(current) }
             }
-        }
-        ToolbarItem(placement: .topBarTrailing) {
-            Menu("Glosbe", systemImage: "safari") {
-                ForEach(Language.allCases.filter { $0 != ref.language }) { target in
-                    Button("\(ref.language.short) → \(target.short) on Glosbe") { glosbe = glosbeURL(to: target) }
+            Menu("More", systemImage: "ellipsis") {
+                Button(mine == nil ? "Add a note or translation" : "Edit your notes", systemImage: "square.and.pencil") {
+                    editingNotes = true
+                }
+                Section("Glosbe") {
+                    ForEach(Language.allCases.filter { $0 != ref.language }) { target in
+                        Button("\(ref.language.short) → \(target.short) on Glosbe", systemImage: "safari") {
+                            glosbe = glosbeURL(to: target)
+                        }
+                    }
                 }
             }
         }
     }
 
+    private func hiddenCount(_ article: Article) -> Int {
+        guard let mine else { return 0 }
+        let words = article.meanings.flatMap { m in m.words.flatMap { lang, terms in terms.map { (lang, $0.word) } } }
+            + article.otherTranslations.flatMap { lang, others in others.map { (lang, $0.word) } }
+        return Set(words.filter { mine.isHidden($0.1, in: $0.0) }.map { "\($0.0.code):\($0.1)" }).count
+    }
+
     private func glosbeURL(to target: Language) -> URL? {
-        Glosbe.url(for: article?.word ?? ref.word, from: ref.language, to: target)
+        Glosbe.url(for: current.word, from: ref.language, to: target)
     }
 
     private func load() async {
-        guard let dictionary = model.dictionary else { return }
-        let ref = ref
-        let loaded = await Task.detached(priority: .userInitiated) {
-            try? dictionary.article(for: ref.word, in: ref.language)
-        }.value
+        let loaded = await model.article(for: ref)
         article = loaded
-        if let loaded, !loaded.isEmpty {
+        #if DEBUG
+        // `-conjugate YES` with `-open ca:anar`: straight to the table, for simulator screenshots.
+        if UserDefaults.standard.bool(forKey: "conjugate"), loaded?.conjugation != nil { showingConjugation = true }
+        #endif
+        if let loaded, !loaded.isEmpty || model.userEntry(for: ref) != nil {
             model.visited(WordRef(language: ref.language, word: loaded.word))
         }
     }
 }
 
-/// One meaning: "miss (verb) · to feel the absence of", then its words in the other languages.
+/// One meaning: "to feel the absence of  miss, verb", then its words in the other languages.
 struct MeaningRow: View {
+    @Environment(AppModel.self) private var model
     let meaning: Meaning
     let from: Language
+    /// The word whose page this is (for hiding translations).
+    let word: WordRef
+    var showHidden = false
 
     var body: some View {
+        let mine = model.userEntry(for: word)
         VStack(alignment: .leading, spacing: 8) {
             (Text(meaning.gloss.isEmpty ? meaning.english : meaning.gloss).font(.subheadline.weight(.medium))
                 + Text("  \(meaning.english), \(meaning.partOfSpeech)").font(.caption).foregroundStyle(.secondary))
             ForEach(meaning.translations(from: from), id: \.0) { language, terms in
-                HStack(alignment: .firstTextBaseline, spacing: 10) {
-                    LanguageBadge(language: language)
-                    FlowLayout {
-                        ForEach(terms.prefix(8)) { term in
-                            TermChip(language: language, word: term.word, note: term.note)
+                let visible = terms.filter { showHidden || !(mine?.isHidden($0.word, in: language) ?? false) }
+                if !visible.isEmpty {
+                    HStack(alignment: .firstTextBaseline, spacing: 10) {
+                        LanguageBadge(language: language)
+                        FlowLayout {
+                            ForEach(visible.prefix(8)) { term in
+                                HideableChip(word: word, language: language, term: term.word, note: term.note)
+                            }
                         }
                     }
                 }
             }
         }
         .padding(.vertical, 4)
+    }
+}
+
+/// A translation chip whose menu (touch and hold) marks it wrong, or right again.
+struct HideableChip: View {
+    @Environment(AppModel.self) private var model
+    let word: WordRef
+    let language: Language
+    let term: String
+    var note: String? = nil
+    var faded = false
+
+    var body: some View {
+        let hidden = model.userEntry(for: word)?.isHidden(term, in: language) ?? false
+        TermChip(language: language, word: term, note: note, faded: faded || hidden, struck: hidden)
+            .contextMenu {
+                Button("Open \(term)", systemImage: "arrow.up.right") { model.open(WordRef(language: language, word: term)) }
+                if hidden {
+                    Button("Show again", systemImage: "eye") {
+                        model.updateNotes { $0.setHidden(false, term, in: language, for: word.word, in: word.language) }
+                    }
+                } else {
+                    Button("Mark as wrong", systemImage: "eye.slash", role: .destructive) {
+                        model.updateNotes { $0.setHidden(true, term, in: language, for: word.word, in: word.language) }
+                    }
+                }
+            }
     }
 }
 

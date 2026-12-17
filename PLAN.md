@@ -157,3 +157,71 @@ Decisions for Phase 1:
   not-found page. 16 MotsCore tests pass.
 - **Not checked:** tapping (chips, Glosbe sheet, swipe to delete) wasn't driven on the simulator, and the app hasn't
   run on a real device. The first device build has to be started from Xcode (new bundle id).
+
+## Phase 3: extras (started 17 Dec 2026)
+
+Decisions:
+
+1. **Favourites → Practica:** a "Send to Practica" screen. You pick the language you're learning (only
+   favourites in that language) and the language of the meanings (it, en or es, which Practica supports). It
+   makes one line per word, `enyorar	mancare / sentire la mancanza` (tab-separated; several translations joined
+   with " / "), and hands it to the share sheet. "Add to Practica" then opens Practica's importer, where you choose
+   the deck. Practica needs no changes, and Mots never writes into Practica's iCloud folder (on Practica's side
+   only the Mac writes deck files). A .tsv file can be saved too.
+2. **Catalan conjugation tables:** the first table of each Catalan verb on Wiktionary goes into a new
+   `conjugation` table (JSON per verb). Shown on the verb's page: indicative (present, imperfect, preterite,
+   future, conditional), subjunctive (present, imperfect), imperative, participles. The periphrastic past
+   (*vaig parlar*) is built from *anar*. Italian and Spanish could follow the same way later (they would add
+   about 20 MB).
+3. **Look up in Mots, from anywhere:**
+   - **Share extension "Look up in Mots":** select a word in any app and share it. A sheet shows the word's page
+     inside the extension, read from the database in the app bundle, so there's no second copy.
+   - **App Intent "Look up a word"** with an App Shortcut: works in Spotlight, Siri and Shortcuts, and opens Mots on
+     the word.
+   - **Spotlight:** favourites, recent words and your own words are indexed (Core Spotlight), and tapping one opens
+     its page.
+   - **Widget "Word of the day":** one of your favourites each day (or a common word while there are none), with
+     its top translations. The app writes a small JSON snapshot to the App Group, as Practica does.
+   - Needs an **App Group** (`group.com.martacodes.mots`) for the extension and widget to see favourites and your
+     notes. The first device build after this phase has to be started from Xcode again.
+4. **Your notes and corrections**, kept apart from the database so rebuilding it never loses them (a JSON file in
+   the App Group):
+   - **A note** on any word (free text).
+   - **Your own translations** for a word, in any of the other languages. They show first, marked as yours.
+   - **Hide a wrong translation** (*rammaricare*). "Show hidden" brings it back.
+   - **Your own words:** a word the dictionary doesn't have (*tenir ganes*) becomes searchable, with your
+     translations and note.
+
+## Phase 3 results (17 Dec 2026): built and checked on the simulator
+
+- **Conjugation:** 3,989 Catalan verbs (+3.5 MB, database now 245 MB). "Conjugation of anar" on the verb's
+  page opens infinitive, gerund, participles, then each tense by person (jo, tu, ell/ella/vostè…), with the
+  periphrastic past (*vaig anar*) after the simple past.
+- **Your notes** (`Packages/MotsCore/.../UserNotes.swift`, saved as `notes.json` in the App Group): a "Yours"
+  section at the top of the page (note and your translations, marked with a person icon). "Edit" or the ⋯
+  menu opens the editor: note, add or delete translations per language, and bring back ones marked wrong.
+  Touch and hold any translation to mark it wrong. The footer then offers "Show the N you marked wrong". Your
+  own words show first in search ("tenir ganes"), and "No results" offers "Add … as your word".
+- **Send to Practica:** "Send to Practica" in the Favourites header. Pick the language you're learning and
+  the language of the meanings, check the list, then Share → Add to Practica. Format: a header row
+  (`català<TAB>italiano`, which Practica skips) and one `word<TAB>a / b / c` line per word. Checked with Practica's
+  own `CSVImport.parse`: header recognised, tab separator, nothing skipped, and a comma inside a translation is
+  kept. The header also keeps a single word at two lines, so Practica's share extension sends it to the
+  importer.
+- **Look up in Mots** (share extension `com.martacodes.mots.lookup`): reads the app's database in place. One
+  exact match opens its page directly; several (*casa* in CA/IT/ES) show a list.
+- **"Look up a word" App Intent** with an App Shortcut ("Look up a word in Mots"): Spotlight, Siri and
+  Shortcuts. With no language given, the best exact match decides.
+- **Spotlight:** favourites, the last 100 words and your own words, with their top translations as the
+  description. Tapping a result opens the word.
+- **Widget "Word of the day"** (`com.martacodes.mots.widgets`; small, medium and Lock Screen): a favourite
+  each day (a starter list of 30 Catalan words until there are favourites), with up to three translations in
+  two languages. It reads `widget.json`, which the app writes after any change. Tapping opens the word
+  (`mots://word/ca/enyorar`).
+- **Checked on the simulator:** the conjugation table (*anar*), notes and hidden translations on *enyorar*,
+  your word in search (*tenir*), the Send to Practica sheet (with and without favourites), and the widget
+  snapshot contents (favourites, your translations first, hidden ones left out). 23 MotsCore tests pass.
+- **Not checked:** the share extension, Siri/Spotlight and the widget on screen weren't driven (they need
+  taps or system UI). Nothing has run on a device yet. The next device build must be started from Xcode: it
+  registers the App Group and the two new extension ids.
+- **Notes don't sync between devices** (local App Group). iCloud sync could come later, the Practica way.

@@ -2,14 +2,8 @@ import Foundation
 import MotsCore
 import Observation
 
-/// A word in one language: what history, favourites and navigation hold.
-struct WordRef: Codable, Hashable, Identifiable {
-    var language: Language
-    var word: String
-    var id: String { "\(language.code):\(word)" }
-}
-
-/// The app's state: the dictionary, navigation, history and favourites (kept in UserDefaults).
+/// The state the app and the share extension share: the dictionary, navigation, history, favourites (shared
+/// defaults in the App Group) and your notes (notes.json in the App Group).
 @MainActor @Observable
 final class AppModel {
     let dictionary: MotsDictionary?
@@ -17,21 +11,24 @@ final class AppModel {
     var path: [WordRef] = []
     private(set) var history: [WordRef]
     private(set) var favourites: [WordRef]
+    private(set) var notes: UserNotes
 
     /// Exact matches in these languages come first, in this order.
     let preferred: [Language] = [.catalan, .italian, .spanish, .english]
 
+    /// Called after favourites, history or notes change (the app refreshes Spotlight and the widget).
+    @ObservationIgnored var onChange: (() -> Void)?
+
     private let defaults: UserDefaults
     private static let historyLimit = 100
 
-    init(defaults: UserDefaults = .standard) {
+    init(defaults: UserDefaults = SharedStore.defaults) {
         self.defaults = defaults
         history = Self.load("history", from: defaults)
         favourites = Self.load("favourites", from: defaults)
+        notes = UserNotes.load(from: SharedStore.notesURL)
         do {
-            guard let url = Bundle.main.url(forResource: "mots", withExtension: "sqlite") else {
-                throw CocoaError(.fileNoSuchFile)
-            }
+            guard let url = SharedStore.databaseURL else { throw CocoaError(.fileNoSuchFile) }
             dictionary = try MotsDictionary(path: url.path)
             loadError = nil
         } catch {
@@ -40,9 +37,38 @@ final class AppModel {
         }
     }
 
+    /// Picks up changes another process made (the share extension adds to history, for example).
+    func reloadShared() {
+        history = Self.load("history", from: defaults)
+        favourites = Self.load("favourites", from: defaults)
+        notes = UserNotes.load(from: SharedStore.notesURL)
+    }
+
     func open(_ ref: WordRef) {
         path.append(ref)
     }
+
+    // MARK: Search
+
+    /// Your own words that match, then the dictionary's (without repeating yours).
+    func search(_ query: String, in scope: Language?) async -> [SearchHit] {
+        guard let dictionary else { return [] }
+        let preferred = preferred
+        let found = await Task.detached(priority: .userInitiated) {
+            (try? dictionary.search(query, in: scope, preferred: preferred)) ?? []
+        }.value
+        let mine = notes.search(query, in: scope)
+        return mine + found.filter { hit in !mine.contains { $0.language == hit.language && $0.word == hit.word } }
+    }
+
+    func article(for ref: WordRef) async -> Article? {
+        guard let dictionary else { return nil }
+        return await Task.detached(priority: .userInitiated) {
+            try? dictionary.article(for: ref.word, in: ref.language)
+        }.value
+    }
+
+    // MARK: History and favourites
 
     /// Called when a word's page appears: it moves to the top of the history.
     func visited(_ ref: WordRef) {
@@ -53,7 +79,9 @@ final class AppModel {
     }
 
     func removeFromHistory(at offsets: IndexSet) {
-        history.remove(atOffsets: offsets)
+        let shown = Array(history.prefix(30))
+        let removed = offsets.map { shown[$0] }
+        history.removeAll { removed.contains($0) }
         save(history, as: "history")
     }
 
@@ -78,6 +106,20 @@ final class AppModel {
         save(favourites, as: "favourites")
     }
 
+    // MARK: Notes
+
+    func userEntry(for ref: WordRef) -> UserEntry? {
+        notes.entry(for: ref.word, in: ref.language)
+    }
+
+    func updateNotes(_ change: (inout UserNotes) -> Void) {
+        change(&notes)
+        try? notes.save(to: SharedStore.notesURL)
+        onChange?()
+    }
+
+    // MARK: Storage
+
     private static func load(_ key: String, from defaults: UserDefaults) -> [WordRef] {
         guard let data = defaults.data(forKey: key) else { return [] }
         return (try? JSONDecoder().decode([WordRef].self, from: data)) ?? []
@@ -85,5 +127,6 @@ final class AppModel {
 
     private func save(_ refs: [WordRef], as key: String) {
         defaults.set(try? JSONEncoder().encode(refs), forKey: key)
+        onChange?()
     }
 }

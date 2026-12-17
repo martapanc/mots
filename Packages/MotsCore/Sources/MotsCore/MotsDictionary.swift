@@ -119,7 +119,13 @@ public final class MotsDictionary: @unchecked Sendable {
             }
             // Pairs two sources agree on first.
             other = other.mapValues { $0.sorted { ($0.sources.count, $1.word) > ($1.sources.count, $0.word) } }
-            return Article(language: language, word: word, entries: entries, meanings: meanings, otherTranslations: other)
+            let conjugation = try db.query(
+                "SELECT tables FROM conjugation WHERE lang = ?1 AND word = ?2", [language.code, word]
+            ) { Conjugation(language: language, json: $0.string(0)!) }.first ?? nil
+            return Article(
+                language: language, word: word, entries: entries, meanings: meanings,
+                otherTranslations: other, conjugation: conjugation
+            )
         }
     }
 
