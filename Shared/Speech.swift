@@ -29,15 +29,12 @@ final class Speech {
     /// True when the language can be heard in several accents.
     func hasAccents(_ language: Language) -> Bool { language == .catalan && catalan != nil }
 
-    /// The accent and the voice of the speaker buttons.
-    var accent: Accent {
-        get { SharedStore.defaults.string(forKey: "catalanAccent").flatMap(Accent.init) ?? .central }
-        set { SharedStore.defaults.set(newValue.rawValue, forKey: "catalanAccent") }
-    }
-    var gender: VoiceGender {
-        get { SharedStore.defaults.string(forKey: "catalanVoice").flatMap(VoiceGender.init) ?? .woman }
-        set { SharedStore.defaults.set(newValue.rawValue, forKey: "catalanVoice") }
-    }
+    /// Where the choices are saved (`@AppStorage` in the views): the accents with a button on a word's page, and the
+    /// accent and the voice of the speaker buttons.
+    static let accentsKey = "catalanAccents", accentKey = "catalanAccent", genderKey = "catalanVoice"
+
+    private var accent: Accent { SharedStore.defaults.string(forKey: Self.accentKey).flatMap(Accent.init) ?? .central }
+    private var gender: VoiceGender { SharedStore.defaults.string(forKey: Self.genderKey).flatMap(VoiceGender.init) ?? .woman }
 
     /// Loads the Catalan voices ahead of the first tap.
     func prepare(_ language: Language) {

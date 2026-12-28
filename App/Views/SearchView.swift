@@ -7,7 +7,7 @@ struct SearchView: View {
     @State private var query = ""
     @State private var scope: Language? = nil
     @State private var hits: [SearchHit] = []
-    @State private var showingAbout = false
+    @State private var showingSettings = false
     @State private var showingPractica = false
     @State private var wordOfTheDay: WidgetSnapshot.Word?
     @FocusState private var searchFocused: Bool
@@ -56,10 +56,10 @@ struct SearchView: View {
             }
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button("About", systemImage: "info.circle") { showingAbout = true }
+                    Button("Settings", systemImage: "gearshape") { showingSettings = true }
                 }
             }
-            .sheet(isPresented: $showingAbout) { AboutView() }
+            .sheet(isPresented: $showingSettings) { SettingsView() }
             .sheet(isPresented: $showingPractica) { PracticaExportView() }
             #if DEBUG
             .onAppear {

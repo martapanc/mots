@@ -79,8 +79,10 @@ struct ArticleView: View {
                     Text(article.word).font(.largeTitle.weight(.bold))
                     LanguageBadge(language: article.language)
                     Spacer(minLength: 0)
-                    ListenButton(text: article.word, language: article.language, icon: "speaker.wave.2.fill")
-                        .font(.title3)
+                    if !Speech.shared.hasAccents(article.language) {
+                        ListenButton(text: article.word, language: article.language, icon: "speaker.wave.2.fill")
+                            .font(.title3)
+                    }
                 }
                 if let entry = article.entries.first {
                     // Wiktionary's headline, without the pronunciation notes it sometimes adds after a ";".
@@ -90,6 +92,9 @@ struct ArticleView: View {
                     if let ipa = entry.ipa {
                         Text(ipa).font(.subheadline.monospaced()).foregroundStyle(.secondary)
                     }
+                }
+                if Speech.shared.hasAccents(article.language) {
+                    AccentButtons(text: article.word).padding(.vertical, 4)
                 }
                 if let from = article.arrivedFrom {
                     Label {

@@ -282,6 +282,10 @@ Decisions:
   text now goes between full stops, texts of up to three words are said at 1.35 times the length, and the extra silence
   is cut. Whisper recognised none of 20 single words before (Central, woman) and 14 to 17 after; Apple's Montse gets 15.
   Balearic is the hardest for it (5 to 11).
+- **Accents side by side:** a Catalan word's page has a labelled button per chosen accent under the headword (Central and
+  North-western to start with), instead of the single speaker. **Settings** (the gear on the home screen, where About now
+  is too) chooses the accents, at least one, and the accent and voice of the other speaker buttons. Checked on the
+  simulator with a UI test.
 
 ## App icon (28 Dec 2026)
 
