@@ -4,3 +4,4 @@ build/
 data/*.sqlite
 data/*.tmp
 .build/
+data/voices/

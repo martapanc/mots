@@ -31,11 +31,7 @@ struct ConjugationView: View {
                                     .fontWeight(.medium)
                                     .textSelection(.enabled)
                                 Spacer(minLength: 4)
-                                Button("Listen", systemImage: "speaker.wave.2") {
-                                    Speech.shared.say(forms.joined(separator: ", "), in: conjugation.language)
-                                }
-                                .labelStyle(.iconOnly)
-                                .buttonStyle(.borderless)
+                                ListenButton(text: forms.joined(separator: ", "), language: conjugation.language)
                                 .foregroundStyle(.secondary)
                             }
                         }

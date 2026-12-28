@@ -29,6 +29,19 @@ struct AboutView: View {
                         "https://glosbe.com"
                     )
                 }
+                Section("Catalan voices") {
+                    source(
+                        "Matxa",
+                        "Central, North-western, Valencian and Balearic voices by Projecte Aina (Barcelona Supercomputing Center), run on your phone. Licence: CC BY-NC 4.0, non-commercial use only.",
+                        "https://huggingface.co/projecte-aina/matxa-tts-cat-multiaccent"
+                    )
+                    source(
+                        "eSpeak NG",
+                        "Turns Catalan text into the sounds of each accent. Licence: GPL 3.",
+                        "https://github.com/espeak-ng/espeak-ng"
+                    )
+                    source("ONNX Runtime", "Runs the voices. Licence: MIT.", "https://onnxruntime.ai")
+                }
                 if let built = (try? model.dictionary?.info())?["built"] {
                     Section {
                         LabeledContent("Dictionary built", value: built)

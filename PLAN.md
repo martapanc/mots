@@ -256,3 +256,24 @@ Decisions:
 - **Try:** six example words (CA *enyorar*, *tafaner*, *vaig*; IT *fatto*; ES *madrugar*; FR *manquer*)
   while the history is empty.
 - **Your own words** have a person icon in search results.
+
+## Phase 5: Catalan voices in four accents (28 Dec 2026)
+
+- **Matxa, as in Practica:** Central, North-western, Valencian and Balearic, each with a woman's and a man's voice,
+  made on the phone and offline. A tap on the speaker uses your accent (Central, woman, until you change it); touch
+  and hold to hear any of the four, or to change the button's accent and voice. This covers the headword, the examples
+  and the conjugation rows. "Listen" in a translation's touch-and-hold menu uses your accent.
+- **`Packages/MotsVoices`:** espeak-ng 1.52.0 (C source, plus the data Catalan needs) turns text into phonemes, and
+  ONNX Runtime 1.24.2 runs the model. The phonemes match Practica's on 407 words and sentences in all four accents.
+- **Build:** run `tools/voices.sh` once. It puts the model (141 MB, not committed) in `data/voices/`, copied from
+  Practica or downloaded. The app is now about 470 MB.
+- **ONNX Runtime comes from a third party's copy:** Microsoft removed its Swift package, and its download server
+  has a certificate that doesn't match. SwiftPM checks the file against the checksum recorded for Microsoft's own. The
+  newer Mac build (1.31) contains telemetry; the iOS 1.24.2 one has no trace of it. Check before upgrading.
+- **Loading:** 0.6 s instead of 5.6 s on the Mac, by skipping ONNX Runtime's memory planning (see `matxa.c`). It
+  loads when a Catalan page opens, and is unloaded in the background or when memory runs low (about 300 MB in use).
+- **The share extension keeps the iOS voice:** the model needs more memory than an extension gets.
+- **Licences:** Matxa is CC BY-NC (non-commercial only) and espeak-ng is GPL 3, so this is for personal use.
+- **Other languages:** Kokoro samples are in `build/voice-samples.html`, next to Apple's voices. To be decided.
+- **Checked on the simulator:** all four accents play, a tap doesn't open the menu, and touch and hold does. It also
+  compiles for a device. Not checked: how it sounds, and speed and memory on a real iPhone.

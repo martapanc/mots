@@ -1,25 +1,85 @@
 import AVFoundation
 import MotsCore
 
-/// Reads words aloud with the system voice for their language (Catalan: ca-ES, Spanish: es-ES…), as Practica
-/// does. Nothing is downloaded or stored: iOS provides the voices (Settings › Accessibility › Spoken Content ›
-/// Voices adds better ones).
+/// Voices for Catalan in its four accents: a text as a WAV file.
+protocol CatalanVoices: Sendable {
+    func load() async throws
+    func speak(_ text: String, accent: Accent, gender: VoiceGender) async throws -> Data
+}
+
+/// Reads words aloud. Catalan uses the Matxa voices, the same as Practica, when the app provides them (`catalan`);
+/// the share extension doesn't, since the model needs more memory than an extension gets. Everything else uses the
+/// system voice for the language (Settings › Accessibility › Spoken Content › Voices adds better ones).
 @MainActor
 final class Speech {
     static let shared = Speech()
     private let synth = AVSpeechSynthesizer()
+    private var player: AVAudioPlayer?
+    private var speaking: Task<Void, Never>?
+    /// Recordings already made, so that hearing a word again or comparing accents is immediate.
+    private let made = NSCache<NSString, NSData>()
+
+    var catalan: (any CatalanVoices)?
 
     private init() {
+        made.totalCostLimit = 20_000_000
         try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .spokenAudio, options: [.duckOthers])
     }
 
-    func say(_ text: String, in language: Language, rate: Float = 0.45) {
-        synth.stopSpeaking(at: .immediate)
-        let utterance = AVSpeechUtterance(string: text)
-        utterance.voice = AVSpeechSynthesisVoice(language: language.voice)
-        utterance.rate = rate
-        synth.speak(utterance)
+    /// True when the language can be heard in several accents.
+    func hasAccents(_ language: Language) -> Bool { language == .catalan && catalan != nil }
+
+    /// The accent and the voice of the speaker buttons.
+    var accent: Accent {
+        get { SharedStore.defaults.string(forKey: "catalanAccent").flatMap(Accent.init) ?? .central }
+        set { SharedStore.defaults.set(newValue.rawValue, forKey: "catalanAccent") }
+    }
+    var gender: VoiceGender {
+        get { SharedStore.defaults.string(forKey: "catalanVoice").flatMap(VoiceGender.init) ?? .woman }
+        set { SharedStore.defaults.set(newValue.rawValue, forKey: "catalanVoice") }
     }
 
-    func stop() { synth.stopSpeaking(at: .immediate) }
+    /// Loads the Catalan voices ahead of the first tap.
+    func prepare(_ language: Language) {
+        guard language == .catalan, let catalan else { return }
+        Task { try? await catalan.load() }
+    }
+
+    func say(_ text: String, in language: Language, accent: Accent? = nil) {
+        stop()
+        guard language == .catalan, let catalan else { return saySystem(text, in: language) }
+        let accent = accent ?? self.accent, gender = gender
+        speaking = Task {
+            do {
+                let wav = try await recording(of: text, accent: accent, gender: gender, from: catalan)
+                guard !Task.isCancelled else { return }
+                let player = try AVAudioPlayer(data: wav)
+                self.player = player
+                player.play()
+            } catch {
+                if !Task.isCancelled { saySystem(text, in: language) }
+            }
+        }
+    }
+
+    func stop() {
+        speaking?.cancel()
+        player?.stop()
+        synth.stopSpeaking(at: .immediate)
+    }
+
+    private func recording(of text: String, accent: Accent, gender: VoiceGender, from voices: any CatalanVoices) async throws -> Data {
+        let key = "\(accent.rawValue)/\(gender.rawValue)/\(text)" as NSString
+        if let data = made.object(forKey: key) { return data as Data }
+        let data = try await voices.speak(text, accent: accent, gender: gender)
+        made.setObject(data as NSData, forKey: key, cost: data.count)
+        return data
+    }
+
+    private func saySystem(_ text: String, in language: Language) {
+        let utterance = AVSpeechUtterance(string: text)
+        utterance.voice = AVSpeechSynthesisVoice(language: language.voice)
+        utterance.rate = 0.45
+        synth.speak(utterance)
+    }
 }

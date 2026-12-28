@@ -1,5 +1,6 @@
 # XcodeGen spec: `xcodegen` generates Mots.xcodeproj (not committed).
 # The app bundles data/mots.sqlite: build it first with `python3 -I tools/build_db.py data/raw data/mots.sqlite`.
+# It also bundles the Catalan voices, data/voices/matxa.onnx: `tools/voices.sh`.
 name: Mots
 options:
   bundleIdPrefix: com.martacodes
@@ -15,6 +16,8 @@ settings:
 packages:
   MotsCore:
     path: Packages/MotsCore
+  MotsVoices:
+    path: Packages/MotsVoices
 targets:
   Mots:
     type: application
@@ -24,8 +27,11 @@ targets:
       - path: Shared
       - path: data/mots.sqlite
         buildPhase: resources
+      - path: data/voices/matxa.onnx
+        buildPhase: resources
     dependencies:
       - package: MotsCore
+      - package: MotsVoices
       - target: MotsLookup
       - target: MotsWidgets
     entitlements:

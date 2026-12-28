@@ -1,6 +1,7 @@
 import AVFoundation
 import CoreSpotlight
 import MotsCore
+import MotsVoices
 import SwiftUI
 
 @main
@@ -11,6 +12,9 @@ struct MotsApp: App {
     var body: some Scene {
         WindowGroup {
             SearchView()
+                .onAppear { if Speech.shared.catalan == nil { Speech.shared.catalan = Matxa.bundled } }
+                // The voices take a few hundred MB of memory: they are let go when the app isn't on screen.
+                .onReceive(NotificationCenter.default.publisher(for: UIApplication.didReceiveMemoryWarningNotification)) { _ in unloadVoices() }
                 .environment(model)
                 .onAppear {
                     model.onChange = { [model] in Integrations.refresh(model) }
@@ -34,9 +38,15 @@ struct MotsApp: App {
                     if phase == .active {
                         model.reloadShared()  // the share extension may have added to history or notes
                         openPendingLookup()
+                    } else if phase == .background {
+                        unloadVoices()
                     }
                 }
         }
+    }
+
+    private func unloadVoices() {
+        Task { await Matxa.bundled?.unload() }
     }
 
     /// Opens a word on its own, replacing whatever was open.
@@ -70,6 +80,24 @@ struct MotsApp: App {
             for language in Language.allCases {
                 let voices = AVSpeechSynthesisVoice.speechVoices().filter { $0.language.hasPrefix(language.code) }
                 print("VOICES \(language.code): default=\(AVSpeechSynthesisVoice(language: language.voice)?.name ?? "none") all=\(voices.map { "\($0.name) \($0.language)" })")
+            }
+        }
+        // `-say enyorar`: makes the word in each accent, says it, and prints how long it took.
+        if let text = defaults.string(forKey: "say") {
+            Task {
+                guard let matxa = Matxa.bundled else { return print("SAY no model") }
+                let clock = ContinuousClock()
+                do {
+                    print("SAY load \(try await clock.measure { try await matxa.load() })")
+                    for accent in Accent.allCases {
+                        let start = clock.now
+                        let wav = try await matxa.speak(text, accent: accent, gender: .woman)
+                        let took = clock.now - start
+                        let player = try AVAudioPlayer(data: wav)
+                        print("SAY \(accent.rawValue) \(try await matxa.ipa(text, accent: accent)) \(player.duration)s in \(took) plays=\(player.play())")
+                        try await Task.sleep(for: .seconds(player.duration + 0.3))
+                    }
+                } catch { print("SAY failed \(error)") }
             }
         }
         if let open = defaults.string(forKey: "open"), let colon = open.firstIndex(of: ":"),

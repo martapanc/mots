@@ -79,10 +79,8 @@ struct ArticleView: View {
                     Text(article.word).font(.largeTitle.weight(.bold))
                     LanguageBadge(language: article.language)
                     Spacer(minLength: 0)
-                    Button("Listen", systemImage: "speaker.wave.2.fill") { Speech.shared.say(article.word, in: article.language) }
-                        .labelStyle(.iconOnly)
+                    ListenButton(text: article.word, language: article.language, icon: "speaker.wave.2.fill")
                         .font(.title3)
-                        .buttonStyle(.borderless)
                 }
                 if let entry = article.entries.first {
                     // Wiktionary's headline, without the pronunciation notes it sometimes adds after a ";".
@@ -256,6 +254,7 @@ struct ArticleView: View {
     private func load() async {
         let loaded = await model.article(for: ref)
         article = loaded
+        Speech.shared.prepare(ref.language)
         #if DEBUG
         // `-conjugate YES` with `-open ca:anar`: straight to the table, for simulator screenshots.
         if UserDefaults.standard.bool(forKey: "conjugate"), loaded?.conjugation != nil { showingConjugation = true }
@@ -350,9 +349,7 @@ struct SenseRow: View {
                             }
                         }
                         Spacer(minLength: 4)
-                        Button("Listen", systemImage: "speaker.wave.2") { Speech.shared.say(example.text, in: language) }
-                            .labelStyle(.iconOnly)
-                            .buttonStyle(.borderless)
+                        ListenButton(text: example.text, language: language)
                             .foregroundStyle(.secondary)
                     }
                     .font(.subheadline)
