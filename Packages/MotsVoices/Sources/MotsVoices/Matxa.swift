@@ -31,17 +31,22 @@ public actor Matxa {
         return ipa
     }
 
-    /// The text as a WAV file. `pace` above 1 is slower.
-    public func speak(_ text: String, accent: Accent, gender: VoiceGender, pace: Float = 1) throws -> Data {
-        let ids = Phonemes.ids(try ipa(text, accent: accent))
-        guard ids.count > 1 else { throw Failure(reason: "nothing to say") }
+    /// The text as a WAV file.
+    ///
+    /// The model learnt from whole sentences and rushes a word on its own until sounds disappear (*lladre* sounded like
+    /// "lla"). So every text goes between full stops, which it reads as pauses, and short ones are said more slowly.
+    public func speak(_ text: String, accent: Accent, gender: VoiceGender) throws -> Data {
+        let ipa = try ipa(text, accent: accent)
+        guard Phonemes.ids(ipa).count > 1 else { throw Failure(reason: "nothing to say") }
+        let ids = Phonemes.ids(". \(ipa)" + (ipa.last.map(".!?…".contains) == true ? "" : " ."))
+        let pace: Float = text.split(whereSeparator: \.isWhitespace).count <= 3 ? 1.35 : 1
         let session = try opened()
         var samples: UnsafeMutablePointer<Float>?
         var error = [CChar](repeating: 0, count: 512)
         let count = matxa_speak(session, ids, ids.count, accent.speaker(gender), 0.2, pace, &samples, &error, error.count)
         guard count > 0, let samples else { throw Failure(reason: Self.text(error)) }
         defer { free(samples) }
-        return Self.wav(UnsafeBufferPointer(start: samples, count: count))
+        return Self.wav(Self.trimmed(UnsafeBufferPointer(start: samples, count: count)))
     }
 
     private func opened() throws -> OpaquePointer {
@@ -56,8 +61,21 @@ public actor Matxa {
         String(decoding: c.prefix { $0 != 0 }.map(UInt8.init(bitPattern:)), as: UTF8.self)
     }
 
+    /// Without the silence of the added pauses, so that a tap is heard at once: from 0.05 s before the first sound to
+    /// 0.15 s after the last. Loudness is measured over 10 ms: soft consonants (the "f" of *finestra*) count as sound,
+    /// single clicks don't.
+    static func trimmed(_ samples: UnsafeBufferPointer<Float>) -> Slice<UnsafeBufferPointer<Float>> {
+        let window = sampleRate / 100
+        let loud = stride(from: 0, to: samples.count, by: window).filter { start in
+            let part = samples[start..<min(samples.count, start + window)]
+            return part.reduce(0) { $0 + $1 * $1 } / Float(part.count) > 0.004 * 0.004
+        }
+        guard let first = loud.first, let last = loud.last else { return samples[...] }
+        return samples[max(0, first - window * 5)..<min(samples.count, last + window * 16)]
+    }
+
     /// 16-bit mono WAV.
-    private static func wav(_ samples: UnsafeBufferPointer<Float>) -> Data {
+    private static func wav(_ samples: Slice<UnsafeBufferPointer<Float>>) -> Data {
         var data = Data(capacity: 44 + samples.count * 2)
         func put<T: FixedWidthInteger>(_ n: T) { withUnsafeBytes(of: n.littleEndian) { data.append(contentsOf: $0) } }
         let bytes = UInt32(samples.count * 2), rate = UInt32(sampleRate)

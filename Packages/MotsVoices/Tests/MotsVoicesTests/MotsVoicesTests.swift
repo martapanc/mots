@@ -40,6 +40,18 @@ struct Expected: Decodable, Sendable { let text: String; let accent: String; let
         #expect(samples.map { abs(Int($0)) }.max()! > 3000)
     }
 
+    /// On its own, the model says these in 0.2 to 0.3 s and swallows sounds.
+    @Test(.enabled(if: installed), arguments: Accent.allCases, ["lladre", "dona", "llevar-se"])
+    func shortWordsAreNotRushed(accent: Accent, word: String) async throws {
+        for gender in VoiceGender.allCases {
+            let wav = try await Self.matxa.speak(word, accent: accent, gender: gender)
+            let samples = wav.dropFirst(44).withUnsafeBytes { Array($0.bindMemory(to: Int16.self)) }
+            let first = try #require(samples.firstIndex { abs(Int($0)) > 650 }), last = samples.lastIndex { abs(Int($0)) > 650 }!
+            #expect(Double(last - first) / Double(Matxa.sampleRate) > 0.36, "\(word), \(accent), \(gender)")
+            #expect(first < Matxa.sampleRate / 5, "starts at once")
+        }
+    }
+
     @Test(.enabled(if: installed)) func loadsAgainAfterUnloading() async throws {
         await Self.matxa.unload()
         #expect(try await Self.matxa.speak("llet", accent: .valencian, gender: .woman).count > 44)

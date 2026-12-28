@@ -277,3 +277,13 @@ Decisions:
 - **Other languages:** Kokoro samples are in `build/voice-samples.html`, next to Apple's voices. To be decided.
 - **Checked on the simulator:** all four accents play, a tap doesn't open the menu, and touch and hold does. It also
   compiles for a device. Not checked: how it sounds, and speed and memory on a real iPhone.
+- **Single words were rushed (fixed the same day):** the model learnt from whole sentences and said a word on its own in
+  0.2 to 0.3 s, so sounds disappeared (*lladre* → "lla"). Practica's code gives the same result for single words. Every
+  text now goes between full stops, texts of up to three words are said at 1.35 times the length, and the extra silence
+  is cut. Whisper recognised none of 20 single words before (Central, woman) and 14 to 17 after; Apple's Montse gets 15.
+  Balearic is the hardest for it (5 to 11).
+
+## App icon (28 Dec 2026)
+
+- A flower with a petal per language, in the app's colours, on cream (`tools/make-icon.swift`). It replaces the "M" card,
+  which had only four of the five languages.
