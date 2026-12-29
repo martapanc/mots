@@ -70,7 +70,7 @@ struct WidgetSnapshot: Codable {
         var words: [String]
     }
 
-    /// True when these are your favourites; false for the starter list.
+    /// True when some of these are your favourites; false when all are starter words.
     var fromFavourites: Bool
     var words: [Word]
 
@@ -81,8 +81,6 @@ struct WidgetSnapshot: Codable {
 
     /// The word for a given day: the same all day, a different one each day.
     func word(for date: Date) -> Word? {
-        guard !words.isEmpty else { return nil }
-        let day = Calendar.current.ordinality(of: .day, in: .era, for: date) ?? 0
-        return words[day % words.count]
+        DailyWords.word(from: words, on: date)
     }
 }

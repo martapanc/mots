@@ -252,7 +252,9 @@ Decisions:
   need. Tapping one searches in that language only (the search field says "Search in català"); tapping it
   again goes back to all five. Checked at the default text size and at Accessibility Medium.
 - **Word of the day card** on the home screen: the widget's word, with its translations. Tapping it opens the
-  word.
+  word. It's chosen again whenever the app comes back on screen and at midnight (at first it only changed when
+  the app was started afresh). Fewer than 30 favourites are topped up with starter words to a 30-day round, so
+  one or two favourites don't come back every day.
 - **Try:** six example words (CA *enyorar*, *tafaner*, *vaig*; IT *fatto*; ES *madrugar*; FR *manquer*)
   while the history is empty.
 - **Your own words** have a person icon in search results.

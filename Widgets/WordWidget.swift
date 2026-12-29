@@ -2,7 +2,7 @@ import MotsCore
 import SwiftUI
 import WidgetKit
 
-/// "Word of the day": one of your favourites each day (a starter word while there are none), with its
+/// "Word of the day": a word each day from your favourites, topped up with starter words, with its
 /// translations. Reads the snapshot the app writes to the App Group; tapping opens the word in Mots.
 struct WordEntry: TimelineEntry {
     let date: Date
@@ -108,7 +108,7 @@ struct WordWidget: Widget {
                 .containerBackground(.fill.tertiary, for: .widget)
         }
         .configurationDisplayName("Word of the day")
-        .description("One of your favourites each day, with its translations.")
+        .description("A word each day, your favourites included, with its translations.")
         .supportedFamilies([.systemSmall, .systemMedium, .accessoryRectangular])
     }
 }

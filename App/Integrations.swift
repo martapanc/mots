@@ -3,6 +3,11 @@ import Foundation
 import MotsCore
 import WidgetKit
 
+extension Notification.Name {
+    /// The word of the day's list was just rewritten.
+    static let motsSnapshotWritten = Notification.Name("motsSnapshotWritten")
+}
+
 /// Keeps Spotlight and the widget in step with favourites, history and your notes.
 @MainActor
 enum Integrations {
@@ -21,10 +26,11 @@ enum Integrations {
                 await indexSpotlight(dictionary: dictionary, refs: favourites + history, notes: notes)
             }.value
             WidgetCenter.shared.reloadAllTimelines()
+            NotificationCenter.default.post(name: .motsSnapshotWritten, object: nil)
         }
     }
 
-    /// Starter words for the widget until there are favourites.
+    /// Starter words for the word of the day, until there are enough favourites for a month.
     nonisolated static let starterWords = [
         "enyorar", "mandra", "gaudir", "xerrar", "aviat", "potser", "tafaner", "embolic", "berenar", "petó",
         "mirall", "rellotge", "guineu", "cargol", "bolet", "aixeta", "tovallola", "escombraries", "gairebé",
@@ -45,9 +51,10 @@ enum Integrations {
 
     nonisolated private static func writeSnapshot(dictionary: MotsDictionary, favourites: [WordRef], notes: UserNotes) {
         let fromFavourites = !favourites.isEmpty
-        let refs = fromFavourites
-            ? Array(favourites.prefix(60))
-            : starterWords.map { WordRef(language: .catalan, word: $0) }
+        let refs = DailyWords.round(
+            favourites: Array(favourites.prefix(60)),
+            starters: starterWords.map { WordRef(language: .catalan, word: $0) }
+        )
         let words: [WidgetSnapshot.Word] = refs.compactMap { ref in
             guard let article = try? dictionary.article(for: ref.word, in: ref.language) else { return nil }
             let mine = notes.entry(for: ref.word, in: ref.language)

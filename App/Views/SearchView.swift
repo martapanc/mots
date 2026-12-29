@@ -4,6 +4,7 @@ import SwiftUI
 /// The home screen: search as you type, with favourites and recent words while the field is empty.
 struct SearchView: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.scenePhase) private var scenePhase
     @State private var query = ""
     @State private var scope: Language? = nil
     @State private var hits: [SearchHit] = []
@@ -49,11 +50,15 @@ struct SearchView: View {
             .textInputAutocapitalization(.never)
             .autocorrectionDisabled()
             .task(id: "\(query)|\(scope?.code ?? "")") { await search() }
-            .task(id: model.favourites) {
-                // The app rewrites the widget's snapshot a second after favourites change.
-                try? await Task.sleep(for: .seconds(1.5))
-                wordOfTheDay = WidgetSnapshot.load()?.word(for: .now)
+            // The app often stays in memory for days: the word is chosen again whenever it comes back on screen,
+            // at midnight, and when the list changes.
+            .onChange(of: scenePhase, initial: true) { _, phase in
+                if phase == .active { refreshWordOfTheDay() }
             }
+            .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged).receive(on: DispatchQueue.main)) { _ in
+                refreshWordOfTheDay()
+            }
+            .onReceive(NotificationCenter.default.publisher(for: .motsSnapshotWritten)) { _ in refreshWordOfTheDay() }
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button("Settings", systemImage: "gearshape") { showingSettings = true }
@@ -142,6 +147,10 @@ struct SearchView: View {
             }
         }
         .listRowBackground(Color.clear)
+    }
+
+    private func refreshWordOfTheDay() {
+        wordOfTheDay = WidgetSnapshot.load()?.word(for: .now)
     }
 
     private func search() async {
