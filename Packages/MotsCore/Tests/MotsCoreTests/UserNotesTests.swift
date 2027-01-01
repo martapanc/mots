@@ -38,8 +38,30 @@ import Testing
     notes.addTranslation("echar de menos", in: .spanish, for: "enyorar", in: .catalan)
     let url = FileManager.default.temporaryDirectory.appendingPathComponent("notes-\(UUID().uuidString).json")
     try notes.save(to: url)
-    #expect(UserNotes.load(from: url) == notes)
-    #expect(UserNotes.load(from: url.appendingPathExtension("missing")).entries.isEmpty)
+    #expect(try UserNotes.load(from: url) == notes)
+    #expect(try UserNotes.load(from: url.appendingPathExtension("missing")).entries.isEmpty)
+}
+
+@Test func damagedNotesAreSetAsideNotLost() throws {
+    let url = FileManager.default.temporaryDirectory.appendingPathComponent("notes-\(UUID().uuidString).json")
+    try Data("{ half a fi".utf8).write(to: url)
+    let damaged = try #require(throws: UserNotes.Damaged.self) { try UserNotes.load(from: url) }
+    #expect(try String(contentsOf: damaged.copy, encoding: .utf8) == "{ half a fi")
+    #expect(try UserNotes.load(from: url).entries.isEmpty)
+}
+
+@Test func unreadableNotesAreAnErrorNotAnEmptyList() throws {
+    // A folder in the file's place: it's there, but reading it fails.
+    let url = FileManager.default.temporaryDirectory.appendingPathComponent("notes-\(UUID().uuidString).json")
+    try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
+    #expect(throws: CocoaError.self) { try UserNotes.load(from: url) }
+    #expect(FileManager.default.fileExists(atPath: url.path))
+}
+
+@Test func notesWithMissingFieldsLoad() throws {
+    let url = FileManager.default.temporaryDirectory.appendingPathComponent("notes-\(UUID().uuidString).json")
+    try Data(#"{"entries":{"ca:enyorar":{"note":"from the song"}}}"#.utf8).write(to: url)
+    #expect(try UserNotes.load(from: url).entry(for: "enyorar", in: .catalan)?.note == "from the song")
 }
 
 @Test func topTranslationsPutYoursFirstAndSkipHidden() throws {

@@ -2,15 +2,13 @@ import MotsCore
 import SafariServices
 import SwiftUI
 
-extension Language {
-    /// Each language's colour, used for its badge and its translation chips.
-    var tint: Color {
-        switch self {
-        case .catalan: Color(red: 0.86, green: 0.55, blue: 0.0)
-        case .italian: Color(red: 0.16, green: 0.58, blue: 0.33)
-        case .spanish: Color(red: 0.80, green: 0.20, blue: 0.18)
-        case .french: Color(red: 0.42, green: 0.30, blue: 0.75)
-        case .english: Color(red: 0.20, green: 0.42, blue: 0.80)
+extension View {
+    /// Says so when your notes couldn't be read or saved.
+    func notesAlert(_ model: AppModel) -> some View {
+        alert("Your notes", isPresented: Binding { model.notesError != nil } set: { if !$0 { model.notesError = nil } }) {
+            Button("OK") {}
+        } message: {
+            Text(model.notesError ?? "")
         }
     }
 }

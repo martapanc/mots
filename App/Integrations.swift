@@ -15,11 +15,14 @@ enum Integrations {
 
     /// Debounced: many changes in a row (typing a note) refresh once.
     static func refresh(_ model: AppModel) {
-        pending?.cancel()
+        let previous = pending
+        previous?.cancel()
         guard let dictionary = model.dictionary else { return }
         let favourites = model.favourites, history = model.history, notes = model.notes
         pending = Task {
             try? await Task.sleep(for: .seconds(1))
+            // One at a time: an older refresh that finished last would put old words back.
+            await previous?.value
             guard !Task.isCancelled else { return }
             await Task.detached(priority: .utility) {
                 writeSnapshot(dictionary: dictionary, favourites: favourites, notes: notes)

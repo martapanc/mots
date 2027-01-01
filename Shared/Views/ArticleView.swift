@@ -7,6 +7,7 @@ struct ArticleView: View {
     @Environment(AppModel.self) private var model
     let ref: WordRef
     @State private var article: Article?
+    @State private var failed = false
     @State private var showAllMeanings = false
     @State private var showHidden = false
     @State private var editingNotes = false
@@ -22,6 +23,13 @@ struct ArticleView: View {
 
     var body: some View {
         List {
+            if failed {
+                ContentUnavailableView(
+                    "This page can’t be opened", systemImage: "exclamationmark.triangle",
+                    description: Text("The dictionary couldn’t be read. Close Mots and open it again; if that doesn’t help, install it again.")
+                )
+                .listRowBackground(Color.clear)
+            }
             if let article {
                 header(article)
                 yourNotes
@@ -34,6 +42,7 @@ struct ArticleView: View {
                         Button("Add a translation") { editingNotes = true }
                         Button("Look it up on Glosbe") { glosbe = glosbeURL(to: Glosbe.defaultTarget(for: ref.language)) }
                     }
+                    .buttonStyle(.borderless)  // otherwise a tap anywhere in the list row presses both
                     .listRowBackground(Color.clear)
                 } else {
                     meanings(article)
@@ -112,7 +121,7 @@ struct ArticleView: View {
             ForEach(article.alsoFormOf, id: \.self) { base in
                 Button { model.open(WordRef(language: article.language, word: base.word)) } label: {
                     HStack {
-                        Text("Also \(base.note ?? "a form") of ") + Text(base.word).fontWeight(.semibold)
+                        Text("Also \(base.note ?? "a form") of \(Text(base.word).fontWeight(.semibold))")
                         Spacer()
                         Image(systemName: "chevron.right").font(.caption).foregroundStyle(.tertiary)
                     }
@@ -259,6 +268,7 @@ struct ArticleView: View {
     private func load() async {
         let loaded = await model.article(for: ref)
         article = loaded
+        failed = loaded == nil
         Speech.shared.prepare(ref.language)
         #if DEBUG
         // `-conjugate YES` with `-open ca:anar`: straight to the table, for simulator screenshots.
@@ -282,8 +292,9 @@ struct MeaningRow: View {
     var body: some View {
         let mine = model.userEntry(for: word)
         VStack(alignment: .leading, spacing: 8) {
-            (Text(meaning.gloss.isEmpty ? meaning.english : meaning.gloss).font(.subheadline.weight(.medium))
-                + Text("  \(meaning.english), \(meaning.partOfSpeech)").font(.caption).foregroundStyle(.secondary))
+            let gloss = Text(meaning.gloss.isEmpty ? meaning.english : meaning.gloss).font(.subheadline.weight(.medium))
+            let source = Text("\(meaning.english), \(meaning.partOfSpeech)").font(.caption).foregroundStyle(.secondary)
+            Text("\(gloss)  \(source)")
             ForEach(meaning.translations(from: from), id: \.0) { language, terms in
                 let visible = terms.filter { showHidden || !(mine?.isHidden($0.word, in: language) ?? false) }
                 if !visible.isEmpty {

@@ -12,7 +12,7 @@ struct HitRow: View {
             LanguageBadge(language: hit.language)
             VStack(alignment: .leading, spacing: 2) {
                 if let lemma = hit.lemma {
-                    (Text(hit.word).fontWeight(.semibold) + Text("  → \(lemma)").foregroundStyle(.secondary))
+                    Text("\(Text(hit.word).fontWeight(.semibold))  \(Text("→ \(lemma)").foregroundStyle(.secondary))")
                 } else {
                     HStack(spacing: 5) {
                         Text(hit.word).fontWeight(.semibold)

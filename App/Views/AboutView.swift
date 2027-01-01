@@ -40,14 +40,25 @@ struct AboutView: View {
                 )
                 source("ONNX Runtime", "Runs the voices. Licence: MIT.", "https://onnxruntime.ai")
             }
-            if let built = (try? model.dictionary?.info())?["built"] {
-                Section {
+            Section("Licences") {
+                Link("CC BY-SA 4.0", destination: URL(string: "https://creativecommons.org/licenses/by-sa/4.0/")!)
+                Link("CC BY-NC 4.0", destination: URL(string: "https://creativecommons.org/licenses/by-nc/4.0/")!)
+                Link("GNU GPL 3", destination: URL(string: "https://www.gnu.org/licenses/gpl-3.0.html")!)
+            }
+            Section {
+                LabeledContent("Version", value: version)
+                if let built = (try? model.dictionary?.info())?["built"] {
                     LabeledContent("Dictionary built", value: built)
                 }
             }
         }
         .navigationTitle("About Mots")
         .navigationBarTitleDisplayMode(.inline)
+    }
+
+    private var version: String {
+        let info = Bundle.main.infoDictionary
+        return "\(info?["CFBundleShortVersionString"] as? String ?? "?") (\(info?["CFBundleVersion"] as? String ?? "?"))"
     }
 
     private func source(_ name: String, _ text: String, _ link: String) -> some View {

@@ -4,6 +4,8 @@ import SwiftUI
 /// A verb's conjugation: participles, then each tense with its six persons.
 struct ConjugationView: View {
     let conjugation: Conjugation
+    /// The persons' column grows with the text size.
+    @ScaledMetric(relativeTo: .subheadline) private var personWidth = 130
 
     var body: some View {
         List {
@@ -26,7 +28,7 @@ struct ConjugationView: View {
                                 Text(conjugation.persons[slot])
                                     .font(.subheadline)
                                     .foregroundStyle(.secondary)
-                                    .frame(width: 130, alignment: .leading)
+                                    .frame(width: personWidth, alignment: .leading)
                                 Text(forms.joined(separator: " / "))
                                     .fontWeight(.medium)
                                     .textSelection(.enabled)

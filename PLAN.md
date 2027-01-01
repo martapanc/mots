@@ -289,7 +289,28 @@ Decisions:
   is too) chooses the accents, at least one, and the accent and voice of the other speaker buttons. Checked on the
   simulator with a UI test.
 
-## App icon (28 Dec 2026)
+## Ready for everyday use (1 Jan 2027)
+
+- **Your notes can't be lost by a bad read any more.** A notes file that couldn't be read used to count as "no notes", and
+  the next change saved over it. A damaged file is now set aside (`notes-damaged-….json` in the App Group), nothing is
+  saved over one that can't be read, and a failure shows an alert. Changes start from what is on disk, so the app and the
+  share extension don't undo each other's.
+- **Translations still being typed** in the notes editor are saved by Done. Only ones added with the plus button were.
+- **"Add a translation" and "Add … as your word" opened Glosbe too:** two buttons in one list row are both pressed unless
+  they have a style of their own.
+- **Other apps' sound** comes back to its volume after a word is said.
+- **Search** no longer shows "No results" for a moment while the first search is running.
+- **Colours** of the languages are readable as small text in light and dark mode (contrast was as low as 2.4).
+- **Project:** iPhone only, version numbers in one place, a privacy manifest, `tools/fetch-data.sh`, a README, and UI tests
+  (`UITests/`).
+
+## App icon (1 Jan 2027)
+
+- A dictionary with a coloured thumb tab per language (`tools/make-icon.swift`). It replaces the flower, which looked too
+  much like Apple's Photos.
+- The code is under the GPL 3 (`LICENSE`), as espeak-ng's is.
+
+## First app icon (28 Dec 2026)
 
 - A flower with a petal per language, in the app's colours, on cream (`tools/make-icon.swift`). It replaces the "M" card,
   which had only four of the five languages.

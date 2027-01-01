@@ -70,7 +70,7 @@ struct WordWidgetView: View {
                     HStack(alignment: .firstTextBaseline, spacing: 6) {
                         Text(t.language.short)
                             .font(.caption2.weight(.bold).monospaced())
-                            .foregroundStyle(t.language.widgetTint)
+                            .foregroundStyle(t.language.tint)
                         Text(t.words.prefix(family == .systemSmall ? 2 : 3).joined(separator: ", "))
                             .font(.subheadline)
                             .lineLimit(family == .systemSmall ? 2 : 1)
@@ -78,18 +78,6 @@ struct WordWidgetView: View {
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-        }
-    }
-}
-
-extension Language {
-    var widgetTint: Color {
-        switch self {
-        case .catalan: Color(red: 0.86, green: 0.55, blue: 0.0)
-        case .italian: Color(red: 0.16, green: 0.58, blue: 0.33)
-        case .spanish: Color(red: 0.80, green: 0.20, blue: 0.18)
-        case .french: Color(red: 0.42, green: 0.30, blue: 0.75)
-        case .english: Color(red: 0.20, green: 0.42, blue: 0.80)
         }
     }
 }
