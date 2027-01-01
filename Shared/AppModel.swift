@@ -11,7 +11,9 @@ final class AppModel {
     var path: [WordRef] = []
     private(set) var history: [WordRef]
     private(set) var favourites: [WordRef]
-    private(set) var notes: UserNotes
+    private(set) var notes = UserNotes()
+    /// What to tell you when your notes can't be read or saved.
+    var notesError: String?
 
     /// Exact matches in these languages come first, in this order.
     let preferred: [Language] = [.catalan, .italian, .spanish, .french, .english]
@@ -26,7 +28,6 @@ final class AppModel {
         self.defaults = defaults
         history = Self.load("history", from: defaults)
         favourites = Self.load("favourites", from: defaults)
-        notes = UserNotes.load(from: SharedStore.notesURL)
         do {
             guard let url = SharedStore.databaseURL else { throw CocoaError(.fileNoSuchFile) }
             dictionary = try MotsDictionary(path: url.path)
@@ -35,13 +36,24 @@ final class AppModel {
             dictionary = nil
             loadError = "The dictionary file is missing or damaged (\(error))."
         }
+        reloadNotes()
     }
 
     /// Picks up changes another process made (the share extension adds to history, for example).
     func reloadShared() {
         history = Self.load("history", from: defaults)
         favourites = Self.load("favourites", from: defaults)
-        notes = UserNotes.load(from: SharedStore.notesURL)
+        reloadNotes()
+    }
+
+    private func reloadNotes() {
+        do {
+            notes = try UserNotes.load(from: SharedStore.notesURL)
+        } catch let damaged as UserNotes.Damaged {
+            notesError = "The notes file was damaged. It was kept as \(damaged.copy.lastPathComponent)."
+        } catch {
+            notesError = "Your notes can’t be read right now: \(error.localizedDescription)"
+        }
     }
 
     func open(_ ref: WordRef) {
@@ -112,10 +124,20 @@ final class AppModel {
         notes.entry(for: ref.word, in: ref.language)
     }
 
-    func updateNotes(_ change: (inout UserNotes) -> Void) {
-        change(&notes)
-        try? notes.save(to: SharedStore.notesURL)
+    /// Changes the notes as they are on disk now (the share extension may have added some) and saves them. Nothing is
+    /// written when the file is there but can't be read.
+    func saveNotes(_ change: (inout UserNotes) -> Void) throws {
+        var latest = notes
+        do { latest = try UserNotes.load(from: SharedStore.notesURL) } catch is UserNotes.Damaged {}
+        change(&latest)
+        try latest.save(to: SharedStore.notesURL)
+        notes = latest
         onChange?()
+    }
+
+    /// `saveNotes`, with a failure shown by the root view's alert.
+    func updateNotes(_ change: (inout UserNotes) -> Void) {
+        do { try saveNotes(change) } catch { notesError = "The change wasn’t saved: \(error.localizedDescription)" }
     }
 
     // MARK: Storage

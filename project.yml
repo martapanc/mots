@@ -13,6 +13,11 @@ settings:
     SWIFT_VERSION: "6.0"
     # Apple team (Marta Pancaldi).
     DEVELOPMENT_TEAM: G9DJP54S7F
+    # The app and its extensions must have the same version. Raise the build number for every build you hand out.
+    MARKETING_VERSION: "0.1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    # iPhone only (it runs on an iPad as an iPhone app).
+    TARGETED_DEVICE_FAMILY: "1"
 packages:
   MotsCore:
     path: Packages/MotsCore
@@ -22,6 +27,8 @@ targets:
   Mots:
     type: application
     platform: iOS
+    scheme:
+      testTargets: [MotsUITests]
     sources:
       - path: App
       - path: Shared
@@ -52,8 +59,7 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.martacodes.mots
         PRODUCT_NAME: Mots
-        MARKETING_VERSION: "0.1.0"
-        CURRENT_PROJECT_VERSION: "1"
+        TARGETED_DEVICE_FAMILY: "1"  # XcodeGen sets iPhone and iPad on app targets
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_KEY_CFBundleDisplayName: Mots
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
@@ -70,6 +76,8 @@ targets:
     sources:
       - path: ShareExtension
       - path: Shared
+      - path: App/PrivacyInfo.xcprivacy
+        buildPhase: resources
     dependencies:
       - package: MotsCore
     entitlements:
@@ -91,9 +99,6 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.martacodes.mots.lookup
-        MARKETING_VERSION: "0.1.0"
-        CURRENT_PROJECT_VERSION: "1"
-        TARGETED_DEVICE_FAMILY: "1"
         CODE_SIGN_STYLE: Automatic
         SKIP_INSTALL: YES
 
@@ -104,6 +109,9 @@ targets:
     sources:
       - path: Widgets
       - path: Shared/SharedStore.swift
+      - path: Shared/LanguageColours.swift
+      - path: App/PrivacyInfo.xcprivacy
+        buildPhase: resources
     dependencies:
       - package: MotsCore
     entitlements:
@@ -121,8 +129,17 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.martacodes.mots.widgets
-        MARKETING_VERSION: "0.1.0"
-        CURRENT_PROJECT_VERSION: "1"
-        TARGETED_DEVICE_FAMILY: "1"
         CODE_SIGN_STYLE: Automatic
         SKIP_INSTALL: YES
+
+  MotsUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - path: UITests
+    dependencies:
+      - target: Mots
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.martacodes.mots.uitests
+        GENERATE_INFOPLIST_FILE: YES

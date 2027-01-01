@@ -8,6 +8,8 @@ struct SearchView: View {
     @State private var query = ""
     @State private var scope: Language? = nil
     @State private var hits: [SearchHit] = []
+    /// The search `hits` belongs to: "No results" waits for the one being typed.
+    @State private var searched = ""
     @State private var showingSettings = false
     @State private var showingPractica = false
     @State private var wordOfTheDay: WidgetSnapshot.Word?
@@ -29,7 +31,7 @@ struct SearchView: View {
                 } else if query.trimmingCharacters(in: .whitespaces).isEmpty {
                     home
                 } else if hits.isEmpty {
-                    noResults
+                    if searched == searchKey { noResults }
                 } else {
                     ForEach(hits) { hit in
                         Button { model.open(WordRef(language: hit.language, word: hit.target)) } label: {
@@ -49,7 +51,7 @@ struct SearchView: View {
             }
             .textInputAutocapitalization(.never)
             .autocorrectionDisabled()
-            .task(id: "\(query)|\(scope?.code ?? "")") { await search() }
+            .task(id: searchKey) { await search() }
             // The app often stays in memory for days: the word is chosen again whenever it comes back on screen,
             // at midnight, and when the list changes.
             .onChange(of: scenePhase, initial: true) { _, phase in
@@ -66,6 +68,7 @@ struct SearchView: View {
             }
             .sheet(isPresented: $showingSettings) { SettingsView() }
             .sheet(isPresented: $showingPractica) { PracticaExportView() }
+            .notesAlert(model)
             #if DEBUG
             .onAppear {
                 if let q = UserDefaults.standard.string(forKey: "query"), query.isEmpty { query = q }
@@ -146,6 +149,7 @@ struct SearchView: View {
                 Link("Search Glosbe", destination: url)
             }
         }
+        .buttonStyle(.borderless)  // otherwise a tap anywhere in the list row presses both
         .listRowBackground(Color.clear)
     }
 
@@ -153,12 +157,17 @@ struct SearchView: View {
         wordOfTheDay = WidgetSnapshot.load()?.word(for: .now)
     }
 
+    private var searchKey: String { "\(query)|\(scope?.code ?? "")" }
+
     private func search() async {
+        let key = searchKey
         // A short pause, so fast typing doesn't run a query per letter.
         try? await Task.sleep(for: .milliseconds(60))
         guard !Task.isCancelled else { return }
         let found = await model.search(query, in: scope)
-        if !Task.isCancelled { hits = found }
+        guard !Task.isCancelled else { return }
+        hits = found
+        searched = key
     }
 }
 
@@ -177,7 +186,7 @@ struct LanguageChips: View {
                         Text(language.short).font(.caption.weight(.bold).monospaced())
                         Text(language.name).font(.subheadline.weight(.medium))
                     }
-                    .foregroundStyle(on ? Color.white : language.tint)
+                    .foregroundStyle(on ? Color(.systemBackground) : language.tint)
                     .padding(.horizontal, 12)
                     .padding(.vertical, 7)
                     .background(on ? language.tint : language.tint.opacity(0.13), in: .capsule)

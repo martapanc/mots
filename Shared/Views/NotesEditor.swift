@@ -10,6 +10,7 @@ struct NotesEditor: View {
     @State private var note = ""
     @State private var drafts: [Language: String] = [:]
     @State private var loaded = false
+    @State private var saveError: String?
 
     private var entry: UserEntry? { model.userEntry(for: ref) }
     private var targets: [Language] { Language.allCases.filter { $0 != ref.language } }
@@ -30,7 +31,7 @@ struct NotesEditor: View {
                         }
                         .onDelete { offsets in
                             let words = entry?.translations(in: language) ?? []
-                            model.updateNotes { notes in
+                            update { notes in
                                 for i in offsets { notes.removeTranslation(words[i], in: language, for: ref.word, in: ref.language) }
                             }
                         }
@@ -60,7 +61,7 @@ struct NotesEditor: View {
                                 Text(word).strikethrough()
                                 Spacer()
                                 Button("Show again") {
-                                    model.updateNotes { $0.setHidden(false, word, in: language, for: ref.word, in: ref.language) }
+                                    update { $0.setHidden(false, word, in: language, for: ref.word, in: ref.language) }
                                 }
                                 .font(.callout)
                             }
@@ -74,7 +75,7 @@ struct NotesEditor: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Done") { save(); dismiss() }
+                    Button("Done") { if save() { dismiss() } }
                 }
             }
             .onAppear {
@@ -82,7 +83,12 @@ struct NotesEditor: View {
                 note = entry?.note ?? ""
                 loaded = true
             }
-            .onDisappear(perform: save)
+            .onDisappear { save() }
+            .alert("Not saved", isPresented: Binding { saveError != nil } set: { if !$0 { saveError = nil } }) {
+                Button("OK") {}
+            } message: {
+                Text(saveError ?? "")
+            }
         }
     }
 
@@ -90,17 +96,35 @@ struct NotesEditor: View {
         Binding { drafts[language] ?? "" } set: { drafts[language] = $0 }
     }
 
+    @discardableResult
+    private func update(_ change: (inout UserNotes) -> Void) -> Bool {
+        do {
+            try model.saveNotes(change)
+            return true
+        } catch {
+            saveError = error.localizedDescription
+            return false
+        }
+    }
+
     private func add(_ language: Language) {
         let word = (drafts[language] ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
         guard !word.isEmpty else { return }
-        model.updateNotes { $0.addTranslation(word, in: language, for: ref.word, in: ref.language) }
-        drafts[language] = ""
+        if update({ $0.addTranslation(word, in: language, for: ref.word, in: ref.language) }) { drafts[language] = "" }
     }
 
-    private func save() {
-        if note != (entry?.note ?? "") {
-            model.updateNotes { $0.setNote(note.trimmingCharacters(in: .whitespacesAndNewlines), for: ref.word, in: ref.language) }
+    /// Saves the note, and the translations typed but not added with the plus button.
+    @discardableResult
+    private func save() -> Bool {
+        let clean = note.trimmingCharacters(in: .whitespacesAndNewlines)
+        let typed = drafts.filter { !$0.value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+        guard clean != (entry?.note ?? "") || !typed.isEmpty else { return true }
+        let saved = update { notes in
+            notes.setNote(clean, for: ref.word, in: ref.language)
+            for (language, word) in typed { notes.addTranslation(word, in: language, for: ref.word, in: ref.language) }
         }
+        if saved { drafts = [:] }
+        return saved
     }
 }
 

@@ -71,6 +71,7 @@ struct LookUpView: View {
                 }
             }
         }
+        .notesAlert(model)
         .environment(model)
         .task {
             hits = await model.search(query, in: nil)

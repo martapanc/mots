@@ -11,6 +11,15 @@ public struct UserEntry: Codable, Hashable, Sendable {
 
     public init() {}
 
+    /// Fields a file doesn't have keep their defaults, so that a field added later doesn't make old notes unreadable.
+    public init(from decoder: any Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        note = try c.decodeIfPresent(String.self, forKey: .note) ?? ""
+        translations = try c.decodeIfPresent([String: [String]].self, forKey: .translations) ?? [:]
+        hidden = try c.decodeIfPresent([String: [String]].self, forKey: .hidden) ?? [:]
+        updated = try c.decodeIfPresent(Date.self, forKey: .updated) ?? .distantPast
+    }
+
     public var isEmpty: Bool {
         note.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
             && translations.values.allSatisfy(\.isEmpty) && hidden.values.allSatisfy(\.isEmpty)
@@ -84,9 +93,28 @@ public struct UserNotes: Codable, Hashable, Sendable {
 
     // MARK: File
 
-    public static func load(from url: URL) -> UserNotes {
-        guard let data = try? Data(contentsOf: url) else { return UserNotes() }
-        return (try? JSONDecoder.notes.decode(UserNotes.self, from: data)) ?? UserNotes()
+    /// The notes file's contents made no sense. It was moved to `copy`, so saving new notes can't overwrite it.
+    public struct Damaged: Error {
+        public let copy: URL
+    }
+
+    /// The saved notes, or none if there is no file yet. Throws `Damaged`, or the reading error when the file is there
+    /// but can't be read now: don't save over it then.
+    public static func load(from url: URL) throws -> UserNotes {
+        let data: Data
+        do {
+            data = try Data(contentsOf: url)
+        } catch CocoaError.fileReadNoSuchFile {
+            return UserNotes()
+        }
+        do {
+            return try JSONDecoder.notes.decode(UserNotes.self, from: data)
+        } catch {
+            let name = "\(url.deletingPathExtension().lastPathComponent)-damaged-\(UUID().uuidString).json"
+            let copy = url.deletingLastPathComponent().appending(path: name)
+            try FileManager.default.moveItem(at: url, to: copy)
+            throw Damaged(copy: copy)
+        }
     }
 
     public func save(to url: URL) throws {

@@ -11,7 +11,7 @@ protocol CatalanVoices: Sendable {
 /// the share extension doesn't, since the model needs more memory than an extension gets. Everything else uses the
 /// system voice for the language (Settings › Accessibility › Spoken Content › Voices adds better ones).
 @MainActor
-final class Speech {
+final class Speech: NSObject {
     static let shared = Speech()
     private let synth = AVSpeechSynthesizer()
     private var player: AVAudioPlayer?
@@ -21,7 +21,9 @@ final class Speech {
 
     var catalan: (any CatalanVoices)?
 
-    private init() {
+    private override init() {
+        super.init()
+        synth.delegate = self
         made.totalCostLimit = 20_000_000
         try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .spokenAudio, options: [.duckOthers])
     }
@@ -43,7 +45,7 @@ final class Speech {
     }
 
     func say(_ text: String, in language: Language, accent: Accent? = nil) {
-        stop()
+        halt()
         guard language == .catalan, let catalan else { return saySystem(text, in: language) }
         let accent = accent ?? self.accent, gender = gender
         speaking = Task {
@@ -51,6 +53,7 @@ final class Speech {
                 let wav = try await recording(of: text, accent: accent, gender: gender, from: catalan)
                 guard !Task.isCancelled else { return }
                 let player = try AVAudioPlayer(data: wav)
+                player.delegate = self
                 self.player = player
                 player.play()
             } catch {
@@ -60,9 +63,20 @@ final class Speech {
     }
 
     func stop() {
+        halt()
+        release()
+    }
+
+    private func halt() {
         speaking?.cancel()
         player?.stop()
         synth.stopSpeaking(at: .immediate)
+    }
+
+    /// Music and podcasts are turned down while a word is said: once it's over, they get their volume back.
+    private func release() {
+        guard player?.isPlaying != true, !synth.isSpeaking else { return }
+        try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
     }
 
     private func recording(of text: String, accent: Accent, gender: VoiceGender, from voices: any CatalanVoices) async throws -> Data {
@@ -78,5 +92,19 @@ final class Speech {
         utterance.voice = AVSpeechSynthesisVoice(language: language.voice)
         utterance.rate = 0.45
         synth.speak(utterance)
+    }
+}
+
+extension Speech: AVAudioPlayerDelegate, AVSpeechSynthesizerDelegate {
+    nonisolated func audioPlayerDidFinishPlaying(_ player: AVAudioPlayer, successfully flag: Bool) {
+        Task { @MainActor in self.release() }
+    }
+
+    nonisolated func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didFinish utterance: AVSpeechUtterance) {
+        Task { @MainActor in self.release() }
+    }
+
+    nonisolated func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didCancel utterance: AVSpeechUtterance) {
+        Task { @MainActor in self.release() }
     }
 }
