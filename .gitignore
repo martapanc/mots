@@ -5,3 +5,6 @@ data/*.sqlite
 data/*.tmp
 .build/
 data/voices/
+
+.idea
+.DS_Store
