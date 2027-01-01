@@ -1,3 +1,5 @@
+<img src="docs/icon.png" width="96" alt="Mots icon: a dictionary with five coloured tabs">
+
 # Mots
 
 An offline dictionary for iPhone in five languages: Catalan, Italian, Spanish, French and English. Look a word up in any of
@@ -82,7 +84,8 @@ is ever damaged, Mots keeps it as `notes-damaged-….json` and starts a new one.
 
 ## Licences
 
-Mots is built from other people's work, and their terms apply to any copy you share:
+Mots's own code is under the [GNU GPL 3](LICENSE), © 2026–2027 Marta Pancaldi. The licence covers the code, not the data and
+voices the app is built with, which keep their own terms:
 
 | What | Licence |
 | --- | --- |
@@ -92,4 +95,5 @@ Mots is built from other people's work, and their terms apply to any copy you sh
 | [eSpeak NG](https://github.com/espeak-ng/espeak-ng), in `Packages/MotsVoices/Sources/CEspeak` | GPL 3 |
 | [ONNX Runtime](https://onnxruntime.ai) | MIT |
 
-With the voices in it, Mots is for personal, non-commercial use. Mots's own code has no licence yet.
+The word data and the voice model aren't in this repository. A built app with the voices in it is for personal,
+non-commercial use.

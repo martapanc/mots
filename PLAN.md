@@ -304,7 +304,13 @@ Decisions:
 - **Project:** iPhone only, version numbers in one place, a privacy manifest, `tools/fetch-data.sh`, a README, and UI tests
   (`UITests/`).
 
-## App icon (28 Dec 2026)
+## App icon (1 Jan 2027)
+
+- A dictionary with a coloured thumb tab per language (`tools/make-icon.swift`). It replaces the flower, which looked too
+  much like Apple's Photos.
+- The code is under the GPL 3 (`LICENSE`), as espeak-ng's is.
+
+## First app icon (28 Dec 2026)
 
 - A flower with a petal per language, in the app's colours, on cream (`tools/make-icon.swift`). It replaces the "M" card,
   which had only four of the five languages.
